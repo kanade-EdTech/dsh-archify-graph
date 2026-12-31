@@ -1,0 +1,791 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "participants": [
+    {
+      "id": "client",
+      "type": "frontend",
+      "label": "调用方与订阅者",
+      "sublabel": "输入 · 状态 · 实时帧",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 474
+        }
+      ]
+    },
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "回合驱动",
+      "sublabel": "ReactLoopAgent",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 110,
+          "end_line": 125
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "type": "messagebus",
+      "label": "收件箱",
+      "sublabel": "next-step · next-turn",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 138,
+          "end_line": 166
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 182,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "hooks",
+      "type": "security",
+      "label": "策略与监听器",
+      "sublabel": "步骤审查 · 停止通知",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 315
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 441,
+          "end_line": 459
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "database",
+      "label": "Session 日志",
+      "sublabel": "事件 · 消息历史",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 675,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 746
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 260
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 483,
+      "label": "01　入队与唤醒是两件事"
+    },
+    {
+      "from": 499,
+      "to": 821,
+      "label": "02　回合开始与输入认领"
+    },
+    {
+      "from": 837,
+      "to": 1098,
+      "label": "03　按决策选择一条路径"
+    },
+    {
+      "from": 1114,
+      "to": 1376,
+      "label": "04　步末判断与停止监听器"
+    },
+    {
+      "from": 1392,
+      "to": 1621,
+      "label": "05　换轮或结束驱动"
+    }
+  ],
+  "messages": [
+    {
+      "id": "send",
+      "from": "client",
+      "to": "driver",
+      "y": 185,
+      "label": "followup、steer 或 inject",
+      "variant": "emphasis",
+      "note": "前两者请求唤醒。inject 只把消息放入 next-step。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 187
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "from": "driver",
+      "to": "inbox",
+      "y": 248,
+      "label": "选择 next-turn 或 next-step",
+      "variant": "default",
+      "note": "followup 排下一轮，steer 排下一步。取消后的唤醒输入改排下一轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 187
+        }
+      ]
+    },
+    {
+      "id": "enqueue",
+      "from": "inbox",
+      "to": "session",
+      "y": 311,
+      "label": "先写 agent/inbox/spliced",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 286,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "inserted",
+      "from": "inbox",
+      "to": "client",
+      "y": 342,
+      "label": "再发布 agent/inbox/inserted",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "wake",
+      "from": "client",
+      "to": "driver",
+      "y": 373,
+      "label": "也可单独调用 wake",
+      "variant": "default",
+      "note": "显式唤醒要求有待办且生命周期有效。运行中的驱动自行取件。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 189,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "running",
+      "from": "driver",
+      "to": "client",
+      "y": 436,
+      "label": "空闲且有效才启动并发布 running",
+      "variant": "dashed",
+      "note": "维护中或活动已取消时可暂存唤醒。销毁时不登记。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 154,
+          "end_line": 165
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 220,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "from": "driver",
+      "to": "session",
+      "y": 524,
+      "label": "先写 turn/start",
+      "variant": "emphasis",
+      "note": "写入失败则报告 agent/error 并退出，不为未开回合写 turn/end。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 336
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "from": "driver",
+      "to": "inbox",
+      "y": 587,
+      "label": "每步取全部 next-step",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 301
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "take",
+      "from": "inbox",
+      "to": "session",
+      "y": 618,
+      "label": "首步再取至多一条 next-turn",
+      "variant": "default",
+      "note": "仅实际变动的队列写入事件。续步不动 next-turn。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 310
+        }
+      ]
+    },
+    {
+      "id": "announce",
+      "from": "inbox",
+      "to": "client",
+      "y": 681,
+      "label": "逐条发布 agent/inbox/claimed",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "claimed",
+      "from": "inbox",
+      "to": "driver",
+      "y": 712,
+      "label": "按认领顺序返回消息",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "from": "driver",
+      "to": "hooks",
+      "y": 743,
+      "label": "选好模型、组装提示后审查",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 314
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "from": "hooks",
+      "to": "driver",
+      "y": 774,
+      "label": "返回 enter 或 reject",
+      "variant": "return",
+      "note": "以审查后的消息判空。默认路径允许追加运行上下文。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "id": "exit",
+      "from": "driver",
+      "to": "session",
+      "y": 862,
+      "label": "拒绝或首步为空，直接写 turn/end",
+      "variant": "security",
+      "note": "分别记 blocked 或 completed，跳到 05 的 idle，不自动换轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 105,
+          "end_line": 112
+        }
+      ]
+    },
+    {
+      "id": "unchanged",
+      "from": "driver",
+      "to": "session",
+      "y": 925,
+      "label": "已有结束原因且续步为空，直接关轮",
+      "variant": "default",
+      "note": "保留原原因，跳过停止监听器，转 05 查队列。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "step",
+      "from": "driver",
+      "to": "session",
+      "y": 988,
+      "label": "其他放行情形写 step/start",
+      "variant": "emphasis",
+      "note": "仍欠模型答复时，空输入也可以续步。此时已结清认领。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 345,
+          "end_line": 355
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "step-end",
+      "from": "driver",
+      "to": "session",
+      "y": 1051,
+      "label": "模型与工具处理后写 step/end",
+      "variant": "emphasis",
+      "note": "达到输出上限时保留 max-tokens。无调用或工具声明结束则可停止。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 385
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "initial-check",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1139,
+      "label": "已有结束原因才检查 next-step",
+      "variant": "default",
+      "note": "没有结束原因，或已有步内输入，回 02 认领，不再写 turn/start。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 388
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "from": "driver",
+      "to": "hooks",
+      "y": 1202,
+      "label": "步队列为空才触发 turn-stopping",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 383,
+          "end_line": 387
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "steer",
+      "from": "hooks",
+      "to": "driver",
+      "y": 1233,
+      "label": "监听器可用 steer 追加输入",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 181,
+          "end_line": 183
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "append",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1264,
+      "label": "如有追加则排入 next-step",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 183
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 260,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "recheck",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1295,
+      "label": "通知后再次检查 next-step",
+      "variant": "emphasis",
+      "note": "非空回 02 认领本轮下一步，仍为空才结束本轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 383,
+          "end_line": 388
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "from": "driver",
+      "to": "session",
+      "y": 1358,
+      "label": "写 turn/end，提交结束原因",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 387,
+          "end_line": 418
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1417,
+      "label": "正常关轮后检查两个队列",
+      "variant": "default",
+      "note": "仍有待办就重置步号与取消控制器，直接回 02 开新轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 420,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 182,
+          "end_line": 186
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "from": "driver",
+      "to": "client",
+      "y": 1480,
+      "label": "驱动退出时发布 idle",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 154,
+          "end_line": 165
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1511,
+      "label": "存在暂存唤醒才复查待办",
+      "variant": "default",
+      "note": "仍有输入且生命周期有效时重新启动。队列已空则不重放。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "when-idle",
+      "from": "driver",
+      "to": "client",
+      "y": 1574,
+      "label": "等待中的 whenIdle 最终完成",
+      "variant": "return",
+      "note": "若期间活动已更换，继续等待新活动。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 249,
+          "end_line": 266
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        }
+      ]
+    }
+  ],
+  "activations": [
+    {
+      "participant": "driver",
+      "from": 434,
+      "to": 1484,
+      "type": "backend"
+    },
+    {
+      "participant": "inbox",
+      "from": 246,
+      "to": 346,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 309,
+      "to": 326,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 522,
+      "to": 539,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 585,
+      "to": 716,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 616,
+      "to": 633,
+      "type": "database"
+    },
+    {
+      "participant": "hooks",
+      "from": 741,
+      "to": 778,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 860,
+      "to": 877,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 923,
+      "to": 940,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 986,
+      "to": 1003,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 1049,
+      "to": 1066,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 1137,
+      "to": 1154,
+      "type": "messagebus"
+    },
+    {
+      "participant": "hooks",
+      "from": 1200,
+      "to": 1268,
+      "type": "security"
+    },
+    {
+      "participant": "inbox",
+      "from": 1262,
+      "to": 1279,
+      "type": "messagebus"
+    },
+    {
+      "participant": "inbox",
+      "from": 1293,
+      "to": 1310,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 1356,
+      "to": 1373,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 1415,
+      "to": 1432,
+      "type": "messagebus"
+    },
+    {
+      "participant": "inbox",
+      "from": 1509,
+      "to": 1526,
+      "type": "messagebus"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "回合与步骤如何区分",
+      "items": [
+        "同一回合的第二步只取 next-step。即使队列没有新消息，上一步工具调用仍需模型答复时也可以继续。",
+        "关轮时只要还有待办，正常路径就可直接换轮，中间不发布 idle。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "取消后的新输入",
+      "items": [
+        "keepInbox 只保留消息，不主动请求唤醒。若取消后另有唤醒请求，则先退出旧活动，再按标志和待办重启。",
+        "维护期间对外仍为 idle，维护结束且未销毁时才可处理暂存唤醒。"
+      ]
+    }
+  ],
+  "meta": {
+    "title": "收件箱 · 唤醒、续步与换轮",
+    "locale": "zh-CN",
+    "output": ".archify/sequence-dsh-20261229-172500/dsh-turn.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-sequence.html"
+  }
+}

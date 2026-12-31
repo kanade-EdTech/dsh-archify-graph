@@ -1,0 +1,666 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Agent 驱动 · 唤醒、换轮与退出",
+    "locale": "zh-CN",
+    "output": ".archify/lifecycle-dsh-20261229-172500/dsh-driver.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "normal",
+        "label": "连续换轮",
+        "focus": [
+          "input",
+          "wake",
+          "running",
+          "active",
+          "release",
+          "idle"
+        ],
+        "note": "正常完成后，在同一个驱动内检查队列并切换轮号。"
+      },
+      {
+        "id": "delayed",
+        "label": "延迟唤醒",
+        "focus": [
+          "input",
+          "wake",
+          "latched",
+          "release",
+          "parked",
+          "idle"
+        ],
+        "note": "仅在收尾时仍有唤醒标记和待办才重放。"
+      },
+      {
+        "id": "exit",
+        "label": "提前退出",
+        "focus": [
+          "running",
+          "active",
+          "early",
+          "fault",
+          "release",
+          "idle"
+        ],
+        "note": "轮次结束原因与边界事件是否成功写入分开判断。"
+      }
+    ],
+    "parentHref": "dsh-lifecycle.html"
+  },
+  "groups": [
+    {
+      "id": "inbox",
+      "label": "收件箱"
+    },
+    {
+      "id": "driver",
+      "label": "驱动"
+    },
+    {
+      "id": "turn",
+      "label": "单轮"
+    },
+    {
+      "id": "outcome",
+      "label": "本次调度结果"
+    }
+  ],
+  "mainPath": [
+    "input",
+    "wake",
+    "running",
+    "active",
+    "release",
+    "idle"
+  ],
+  "states": [
+    {
+      "id": "input",
+      "type": "start",
+      "group": "inbox",
+      "label": "收到输入",
+      "sublabel": "send / wake",
+      "step": "01",
+      "icon": "queue",
+      "detail": "followup 排到 next-turn，steer 和 inject 排到 next-step。前两者请求唤醒。若发送前发现活动已取消，带唤醒的输入一律改排 next-turn。显式 wake() 要求有待办且实例仍存活。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "wake",
+      "type": "decision",
+      "group": "driver",
+      "label": "检查驱动",
+      "sublabel": "wakeDriver",
+      "step": "02",
+      "icon": "eye",
+      "detail": "生命周期信号已取消时直接返回。空闲时预留驱动，正常运行时不启动第二个。维护或原活动已取消时，可记下唤醒请求。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 229,
+          "end_line": 259
+        }
+      ]
+    },
+    {
+      "id": "running",
+      "type": "active",
+      "group": "driver",
+      "label": "准备开轮",
+      "sublabel": "step = 0",
+      "step": "03",
+      "icon": "sync",
+      "detail": "新驱动从上次轮号开始，创建取消控制器并发布 running。直接换轮也会重置控制器、步号和唤醒标志，期间保持 running。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 154,
+          "end_line": 166
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 249,
+          "end_line": 259
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 420,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "active",
+      "type": "active",
+      "group": "turn",
+      "label": "执行一轮",
+      "sublabel": "turn/start",
+      "step": "04",
+      "icon": "bot",
+      "detail": "写入 turn/start 后才更新轮号。每轮可以零步或多步。所有已进入轮体的出口都会在 finally 中尝试追加 turn/end。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 320,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "type": "decision",
+      "group": "driver",
+      "label": "回到空闲",
+      "sublabel": "检查延迟唤醒",
+      "step": "05",
+      "icon": "filter",
+      "detail": "kick 在 finally 中保存最后轮号并切回 idle。若此前记下唤醒且队列仍非空，再调用 wakeDriver。维护结束也有此检查，销毁时不重放维护期间的唤醒。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 216,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "type": "success",
+      "group": "outcome",
+      "label": "驱动结束",
+      "sublabel": "idle",
+      "step": "06",
+      "icon": "success",
+      "detail": "没有可重放的唤醒。即使队列仍有输入，也可能需要后续唤醒。whenIdle 会继续等待被替换的活动完成。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 261,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 261,
+          "end_line": 280
+        }
+      ]
+    },
+    {
+      "id": "parked",
+      "type": "neutral",
+      "group": "outcome",
+      "label": "未启动新驱动",
+      "sublabel": "保留现有调度",
+      "icon": "stop",
+      "detail": "仅注入、空队列显式唤醒、已有正常驱动或生命周期结束均不会额外开驱动。活动轮次可在下一步取走注入输入。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 248
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 195,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "latched",
+      "type": "waiting",
+      "group": "driver",
+      "label": "暂存唤醒",
+      "sublabel": "wakeRequested",
+      "icon": "queue",
+      "detail": "维护期间或发送时活动已取消且未销毁，设 wakeRequested。原活动完成后才可重放。默认 cancel 清队列并撤销标记，keepInbox 保留队列和已有标记。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 194,
+          "end_line": 204
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 247
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 220,
+          "end_line": 224
+        }
+      ]
+    },
+    {
+      "id": "early",
+      "type": "neutral",
+      "group": "turn",
+      "label": "本轮提前退出",
+      "sublabel": "不检查普通待办",
+      "icon": "stop",
+      "detail": "拒绝及空首步返回 false。取消、异常会在尝试写入 turn/end 后抛出。驱动接住异常并退出循环。归还未开步的认领本身不会请求唤醒。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 338,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "fault",
+      "type": "failure",
+      "group": "turn",
+      "label": "边界写入报错",
+      "sublabel": "agent/error",
+      "icon": "failure",
+      "detail": "turn/start 追加抛错时未进入轮体，不配写 turn/end。turn/end 自身追加抛错时报告错误，驱动不重试。需依据实际日志判断是否有未闭合轮次。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 326,
+          "end_line": 333
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 268,
+          "end_line": 286
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "send",
+      "from": "input",
+      "to": "wake",
+      "label": "唤醒",
+      "variant": "emphasis",
+      "detail": "followup、steer 或有待办的显式 wake。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "from": "wake",
+      "to": "running",
+      "label": "空闲",
+      "variant": "emphasis",
+      "detail": "实例仍可用且内部阶段为 idle。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "begin",
+      "from": "running",
+      "to": "active",
+      "label": "开轮",
+      "variant": "emphasis",
+      "detail": "信号未取消且 turn/start 追加成功。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 320,
+          "end_line": 335
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "from": "active",
+      "to": "release",
+      "label": "正常且队空",
+      "variant": "emphasis",
+      "detail": "常规关轮后检查两个队列，均无待办才返回 false。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "from": "release",
+      "to": "idle",
+      "label": "停止",
+      "variant": "emphasis",
+      "detail": "未记下唤醒、待办已清空或实例已销毁。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 220,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 281,
+          "end_line": 287
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "from": "active",
+      "to": "running",
+      "label": "正常关轮且仍有待办",
+      "detail": "仅常规关轮会检查 hasPending。保持同一驱动，换控制器并将步号归零。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 182,
+          "end_line": 185
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 278
+        }
+      ]
+    },
+    {
+      "id": "silent",
+      "from": "input",
+      "to": "parked",
+      "label": "仅注入或未满足 wake 条件",
+      "variant": "dashed",
+      "detail": "inject 自身不触发唤醒。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 185,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "from": "wake",
+      "to": "parked",
+      "label": "正常运行或已销毁",
+      "variant": "dashed",
+      "detail": "现有驱动自行认领，不重复启动。销毁后忽略唤醒。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "defer",
+      "from": "wake",
+      "to": "latched",
+      "label": "维护中或取消后唤醒",
+      "variant": "dashed",
+      "detail": "仅未销毁时暂存。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 175
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 247
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "from": "latched",
+      "to": "release",
+      "label": "原活动结束",
+      "detail": "先回 idle，再判断标志和队列。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 220,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 281,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "from": "release",
+      "to": "wake",
+      "label": "有标记且有待办",
+      "variant": "dashed",
+      "detail": "销毁不启动新驱动。唤醒时重新检查当前阶段。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 220,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 281,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "from": "running",
+      "to": "release",
+      "label": "开轮前已取消",
+      "variant": "security",
+      "detail": "开轮前的信号检查抛错，无本轮事件。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 320,
+          "end_line": 329
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        }
+      ]
+    },
+    {
+      "id": "start_fail",
+      "from": "running",
+      "to": "fault",
+      "label": "开轮写入失败",
+      "variant": "security",
+      "detail": "报告错误，未进入轮体。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 326,
+          "end_line": 332
+        }
+      ]
+    },
+    {
+      "id": "end_fail",
+      "from": "active",
+      "to": "fault",
+      "label": "关轮写入失败",
+      "variant": "security",
+      "detail": "即使已有轮次原因也可能写入失败。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "fault_exit",
+      "from": "fault",
+      "to": "release",
+      "label": "驱动捕获",
+      "variant": "security",
+      "detail": "报告错误后由驱动接住并退出。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 268,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "cut",
+      "from": "active",
+      "to": "early",
+      "label": "拒绝、空首步、取消或失败",
+      "variant": "dashed",
+      "detail": "此处假定 turn/end 追加成功。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "from": "early",
+      "to": "release",
+      "label": "退出循环",
+      "detail": "不因队列非空自行换轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "谁会唤醒驱动",
+      "items": [
+        "followup 排下一轮，steer 排下一步，两者都唤醒。inject 只排下一步。显式 wake() 需要队列中已有待办。",
+        "首步先取全部 next-step，再取至多一条 next-turn。续步只取 next-step。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "同一驱动还是新驱动",
+      "items": [
+        "常规关轮后若仍有待办，保持 running 直接换轮。拒绝和空首步均提前返回，跳过这次检查。",
+        "维护或取消期间暂存的唤醒要等原活动结束。维护阶段对外也显示 idle。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "取消后还有输入",
+      "items": [
+        "cancel 默认清空队列和唤醒标记。keepInbox 保留输入，本身不触发重放。",
+        "取消后新发的唤醒输入改排 next-turn。销毁时取消活动，等待 whenIdle 后才释放作用域。"
+      ]
+    }
+  ]
+}

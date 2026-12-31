@@ -1,0 +1,104 @@
+[
+  {
+    "diagram": "class-dsh-capabilities-20261229-173000/dsh-class-capabilities.html",
+    "spec": "class-dsh-capabilities-20261229-173000/candidate.json",
+    "receipt": "class-dsh-capabilities-20261229-173000/review-5/dsh-class-capabilities.finalize-summary.json",
+    "screenshots": "class-dsh-capabilities-20261229-173000/review-7/visual-check/dsh-class-capabilities.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-capabilities-20261229-173000/dsh-class-files.html",
+    "spec": "class-dsh-capabilities-20261229-173000/files.json",
+    "receipt": "class-dsh-capabilities-20261229-173000/review-5/dsh-class-files.finalize-summary.json",
+    "screenshots": "class-dsh-capabilities-20261229-173000/review-7/visual-check/dsh-class-files.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-capabilities-20261229-173000/dsh-class-llm.html",
+    "spec": "class-dsh-capabilities-20261229-173000/llm.json",
+    "receipt": "class-dsh-capabilities-20261229-173000/review-5/dsh-class-llm.finalize-summary.json",
+    "screenshots": "class-dsh-capabilities-20261229-173000/review-7/visual-check/dsh-class-llm.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-capabilities-20261229-173000/dsh-class-providers.html",
+    "spec": "class-dsh-capabilities-20261229-173000/providers.json",
+    "receipt": "class-dsh-capabilities-20261229-173000/review-2/dsh-class-providers.finalize-summary.json",
+    "screenshots": "class-dsh-capabilities-20261229-173000/review-7/visual-check/dsh-class-providers.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-capabilities-20261229-173000/dsh-class-shell.html",
+    "spec": "class-dsh-capabilities-20261229-173000/shell.json",
+    "receipt": "class-dsh-capabilities-20261229-173000/review-2/dsh-class-shell.finalize-summary.json",
+    "screenshots": "class-dsh-capabilities-20261229-173000/review-7/visual-check/dsh-class-shell.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-agent.html",
+    "spec": "class-dsh-core-20261229-173000/agent.json",
+    "receipt": "class-dsh-core-20261229-173000/review-2/dsh-class-agent.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-7/visual-check/dsh-class-agent.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-api.html",
+    "spec": "class-dsh-core-20261229-173000/api.json",
+    "receipt": "class-dsh-core-20261229-173000/review-5/dsh-class-api.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-7/visual-check/dsh-class-api.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-core.html",
+    "spec": "class-dsh-core-20261229-173000/candidate.json",
+    "receipt": "class-dsh-core-20261229-173000/review-8/dsh-class-core.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-8/visual-check/dsh-class-core.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-ownership.html",
+    "spec": "class-dsh-core-20261229-173000/ownership.json",
+    "receipt": "class-dsh-core-20261229-173000/review-5/dsh-class-ownership.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-7/visual-check/dsh-class-ownership.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-step.html",
+    "spec": "class-dsh-core-20261229-173000/step.json",
+    "receipt": "class-dsh-core-20261229-173000/review-8/dsh-class-step.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-8/visual-check/dsh-class-step.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-core-20261229-173000/dsh-class-tools.html",
+    "spec": "class-dsh-core-20261229-173000/tools.json",
+    "receipt": "class-dsh-core-20261229-173000/review-4/dsh-class-tools.finalize-summary.json",
+    "screenshots": "class-dsh-core-20261229-173000/review-7/visual-check/dsh-class-tools.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-arrays.html",
+    "spec": "class-dsh-session-20261229-173000/arrays.json",
+    "receipt": "class-dsh-session-20261229-173000/review-5/dsh-class-arrays.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-arrays.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-session.html",
+    "spec": "class-dsh-session-20261229-173000/candidate.json",
+    "receipt": "class-dsh-session-20261229-173000/review-5/dsh-class-session.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-session.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-data.html",
+    "spec": "class-dsh-session-20261229-173000/data.json",
+    "receipt": "class-dsh-session-20261229-173000/review-5/dsh-class-data.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-data.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-log.html",
+    "spec": "class-dsh-session-20261229-173000/log.json",
+    "receipt": "class-dsh-session-20261229-173000/review-5/dsh-class-log.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-log.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-projections.html",
+    "spec": "class-dsh-session-20261229-173000/projections.json",
+    "receipt": "class-dsh-session-20261229-173000/review-5/dsh-class-projections.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-projections.visual-check.json"
+  },
+  {
+    "diagram": "class-dsh-session-20261229-173000/dsh-class-storage.html",
+    "spec": "class-dsh-session-20261229-173000/storage.json",
+    "receipt": "class-dsh-session-20261229-173000/review-6/dsh-class-storage.finalize-summary.json",
+    "screenshots": "class-dsh-session-20261229-173000/review-7/visual-check/dsh-class-storage.visual-check.json"
+  }
+]

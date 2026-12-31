@@ -1,0 +1,450 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "输入队列与步前决策",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/inbox.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "消息来源"
+    },
+    {
+      "label": "队列状态"
+    },
+    {
+      "label": "输入认领"
+    },
+    {
+      "label": "步前决策"
+    },
+    {
+      "label": "本轮去向"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "send",
+      "label": "消息入口",
+      "sublabel": "跟进、引导、注入",
+      "type": "frontend",
+      "detail": "followup 和 steer 请求唤醒。inject 只排队。取消后要求唤醒的消息转入下一轮。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        }
+      ],
+      "href": "entry.html"
+    },
+    {
+      "stage": 0,
+      "id": "extra",
+      "label": "工具附加上下文",
+      "sublabel": "含部分失败结果",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 607
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 262,
+          "end_line": 263
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "changes",
+      "label": "队列变更事件",
+      "sublabel": "按目标记录增删",
+      "type": "messagebus",
+      "detail": "非空变更写入 agent/inbox/spliced。主动删除与认领分开记录。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 280,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "queues",
+      "label": "收件箱投影",
+      "sublabel": "两条队列与认领集",
+      "type": "backend",
+      "detail": "待处理消息来自 Session 投影。step/start 清除待确认认领，turn/end 仅为 interrupted 保存中断认领。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 61,
+          "end_line": 84
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 94,
+          "end_line": 128
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "claim",
+      "label": "按步认领",
+      "sublabel": "先取全部步内输入",
+      "type": "backend",
+      "detail": "仅在轮首再取至多一条 next-turn。工具仍需后续请求时，后续步允许没有新输入。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 327,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "assembly",
+      "label": "本步准备",
+      "sublabel": "模型、提示与工具",
+      "type": "backend",
+      "detail": "先固定模型与 ToolStep，再组装提示。缺少模型选择会抛错。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 312
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 795,
+          "end_line": 808
+        }
+      ],
+      "href": "request.html"
+    },
+    {
+      "stage": 3,
+      "id": "gate",
+      "label": "步前决策",
+      "sublabel": "agent/pre-step",
+      "type": "security",
+      "detail": "监听器可改写、拒绝或委托。默认处理可将运行时上下文加入认领消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "return",
+      "label": "未开步的认领",
+      "sublabel": "异常或中断恢复",
+      "type": "backend",
+      "detail": "异常时仅退回未被清空的待确认认领。恢复时只处理 interrupted 认领，按消息 ID 去重。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 415
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 164,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 372,
+          "end_line": 380
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "step",
+      "label": "开始一步",
+      "sublabel": "step/start",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 353,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 105,
+          "end_line": 107
+        }
+      ],
+      "href": "request.html"
+    },
+    {
+      "stage": 4,
+      "id": "end",
+      "label": "本轮结束",
+      "sublabel": "turn/end",
+      "type": "backend",
+      "detail": "拒绝记 blocked。首步放行后为空记 completed。两者都不进入这一步的模型请求。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "send-to-changes",
+      "from": "send",
+      "to": "changes",
+      "label": "目标与消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 186
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 260,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "extra-to-changes",
+      "from": "extra",
+      "to": "changes",
+      "label": "下一步上下文",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 607
+        }
+      ]
+    },
+    {
+      "id": "changes-to-queues",
+      "from": "changes",
+      "to": "queues",
+      "label": "增删与认领",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 61,
+          "end_line": 82
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 101,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "queues-to-claim",
+      "from": "queues",
+      "to": "claim",
+      "label": "步内及轮首输入",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 149,
+          "end_line": 156
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "claim-to-assembly",
+      "from": "claim",
+      "to": "assembly",
+      "label": "已认领消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "assembly-to-gate",
+      "from": "assembly",
+      "to": "gate",
+      "label": "输入与模型",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "id": "gate-to-step",
+      "from": "gate",
+      "to": "step",
+      "label": "放行且需请求",
+      "variant": "emphasis",
+      "detail": "首步必须有消息。已可结束且放行消息为空时退出循环。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "id": "gate-to-end",
+      "from": "gate",
+      "to": "end",
+      "label": "拒绝或首步空",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "assembly-to-return",
+      "from": "assembly",
+      "to": "return",
+      "label": "开步前抛错",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 302
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 411
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 164,
+          "end_line": 166
+        }
+      ]
+    },
+    {
+      "id": "queues-to-return",
+      "from": "queues",
+      "to": "return",
+      "label": "恢复中断认领",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 108,
+          "end_line": 112
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 374,
+          "end_line": 380
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 169,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "return-to-changes",
+      "from": "return",
+      "to": "changes",
+      "label": "去重后插队首",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 174,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 260,
+          "end_line": 267
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "队列和唤醒",
+      "items": [
+        "next-step 接收引导、注入或工具上下文。next-turn 接收跟进消息。",
+        "注入不会主动唤醒空闲 Agent。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "消息何时算已接收",
+      "items": [
+        "认领和写入 user/message 是两件事。step/start 已清除待确认认领，准备请求时仍可能取消。",
+        "工具尚未结束本轮时，即使下一步没有输入，也可继续请求。"
+      ]
+    }
+  ]
+}

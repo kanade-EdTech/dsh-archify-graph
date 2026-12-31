@@ -1,0 +1,565 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "会话数据的读写模式与句柄",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-session-20261229-173000/dsh-class-data.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_2",
+        "label": "打开已有会话",
+        "focus": [
+          "session_data_service",
+          "persisted_session_data_service",
+          "session_persistence",
+          "session_handle",
+          "persisted_session_data",
+          "readonly_persisted_session_data"
+        ],
+        "note": "只读副本不持有后端句柄，写打开会保留句柄。"
+      }
+    ],
+    "parentHref": "dsh-class-session.html"
+  },
+  "types": [
+    {
+      "id": "session_data_service",
+      "label": "SessionDataService",
+      "kind": "abstract",
+      "sublabel": "ctx.sessionData · 创建与打开",
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionDataCreateOptions",
+          "returns": "Promise<SessionData>"
+        },
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "id: SessionId, meta?: SessionHeaderMeta, options?: SessionDataCreateOptions",
+          "returns": "Promise<SessionData>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, options: SessionDataWriteOptions",
+          "returns": "Promise<SessionData>",
+          "abstract": true
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, options: SessionDataReadOptions",
+          "returns": "Promise<ReadonlySessionData>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 399,
+          "end_line": 399
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 540,
+          "end_line": 550
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 626,
+          "end_line": 636
+        }
+      ]
+    },
+    {
+      "id": "session_data",
+      "label": "SessionData",
+      "kind": "interface",
+      "sublabel": "可写数据与关闭操作",
+      "methods": [
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[]",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "readonlyView",
+          "visibility": "public",
+          "returns": "ReadonlySessionData",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "readonly_session_data",
+      "label": "ReadonlySessionData",
+      "kind": "interface",
+      "sublabel": "只读数据与分叉",
+      "attributes": [
+        {
+          "name": "header",
+          "visibility": "public",
+          "type": "SessionHeader"
+        },
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "isEmpty",
+          "visibility": "public",
+          "type": "boolean"
+        },
+        {
+          "name": "inheritedEventCount",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "persistedEventCount?",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        }
+      ],
+      "methods": [
+        {
+          "name": "readEvents",
+          "visibility": "public",
+          "parameters": "fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset",
+          "returns": "Promise<readonly SessionEvent[]>",
+          "abstract": true
+        },
+        {
+          "name": "getState",
+          "visibility": "public",
+          "parameters": "key: string",
+          "returns": "SessionStateEntry<unknown> | undefined",
+          "abstract": true
+        },
+        {
+          "name": "getStates",
+          "visibility": "public",
+          "parameters": "keys?: SessionStateKeySelection",
+          "returns": "SessionStateSnapshot",
+          "abstract": true
+        },
+        {
+          "name": "fork",
+          "visibility": "public",
+          "parameters": "childId: SessionId, options: SessionForkOptions",
+          "returns": "Promise<SessionData>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 162,
+          "end_line": 235
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data_service",
+      "label": "PersistedSessionDataService",
+      "kind": "class",
+      "sublabel": "按访问模式加载事件与状态",
+      "methods": [
+        {
+          "name": "createData",
+          "visibility": "protected",
+          "parameters": "header: SessionHeader, options: SessionDataCreateOptions",
+          "returns": "Promise<SessionData>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, options: SessionDataWriteOptions",
+          "returns": "Promise<SessionData>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, options: SessionDataReadOptions",
+          "returns": "Promise<ReadonlySessionData>"
+        },
+        {
+          "name": "getStatesFromCache",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, keys?: SessionStateKeySelection, options?: CachedSnapshotOptions",
+          "returns": "SessionStateSnapshot | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 28,
+          "end_line": 52
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 134,
+          "end_line": 138
+        }
+      ]
+    },
+    {
+      "id": "readonly_persisted_session_data",
+      "label": "ReadonlyPersistedSessionData",
+      "kind": "class",
+      "sublabel": "共享刷新、关闭与分叉逻辑",
+      "attributes": [
+        {
+          "name": "handle",
+          "visibility": "private",
+          "type": "SessionHandle | undefined"
+        },
+        {
+          "name": "storedCount",
+          "visibility": "private",
+          "type": "number"
+        }
+      ],
+      "methods": [
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "fork",
+          "visibility": "public",
+          "parameters": "childId: SessionId, options: SessionForkOptions",
+          "returns": "Promise<SessionData>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 24,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data",
+      "label": "PersistedSessionData",
+      "kind": "class",
+      "sublabel": "允许追加的持久化数据",
+      "attributes": [
+        {
+          "name": "writable",
+          "visibility": "protected",
+          "type": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "session_handle",
+      "label": "SessionHandle",
+      "kind": "interface",
+      "sublabel": "单会话读句柄或写句柄",
+      "attributes": [
+        {
+          "name": "access",
+          "visibility": "public",
+          "type": "SessionAccess"
+        }
+      ],
+      "methods": [
+        {
+          "name": "read",
+          "visibility": "public",
+          "parameters": "offset?: number, length?: number, options?: SessionHandleReadOptions",
+          "returns": "Promise<SessionHandleReadResult>",
+          "abstract": true
+        },
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[], options?: SessionHandleAppendOptions",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence/src/handle.ts",
+          "line": 59,
+          "end_line": 116
+        }
+      ]
+    },
+    {
+      "id": "session_persistence",
+      "label": "SessionPersistence",
+      "kind": "abstract",
+      "sublabel": "ctx.sessionPersistence · 存储接口",
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionPersistenceCreateOptions",
+          "returns": "Promise<SessionHandle>",
+          "abstract": true
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions",
+          "returns": "Promise<SessionHandle>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 229,
+          "end_line": 309
+        },
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 326,
+          "end_line": 326
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "session_data__readonly_session_data",
+      "from": "session_data",
+      "to": "readonly_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 239
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data_service__session_data_service",
+      "from": "persisted_session_data_service",
+      "to": "session_data_service",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 28,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "session_data_service__session_data",
+      "from": "session_data_service",
+      "to": "session_data",
+      "kind": "dependency",
+      "label": "创建或写打开",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 540,
+          "end_line": 564
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 614,
+          "end_line": 627
+        }
+      ]
+    },
+    {
+      "id": "session_data_service__readonly_session_data",
+      "from": "session_data_service",
+      "to": "readonly_session_data",
+      "kind": "dependency",
+      "label": "只读打开",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 629,
+          "end_line": 637
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data_service__session_persistence",
+      "from": "persisted_session_data_service",
+      "to": "session_persistence",
+      "kind": "dependency",
+      "label": "打开必需，新建可选",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 41,
+          "end_line": 48
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 63,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data__readonly_persisted_session_data",
+      "from": "persisted_session_data",
+      "to": "readonly_persisted_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data__session_data",
+      "from": "persisted_session_data",
+      "to": "session_data",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data_service__persisted_session_data",
+      "from": "persisted_session_data_service",
+      "to": "persisted_session_data",
+      "kind": "dependency",
+      "label": "新建或写打开",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 41,
+          "end_line": 48
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 91
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data_service__readonly_persisted_session_data",
+      "from": "persisted_session_data_service",
+      "to": "readonly_persisted_session_data",
+      "kind": "dependency",
+      "label": "读完关闭句柄再构造",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "readonly_persisted_session_data__session_handle",
+      "from": "readonly_persisted_session_data",
+      "to": "session_handle",
+      "kind": "association",
+      "label": "有写句柄才刷新后缀",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 24,
+          "end_line": 30
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 63,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "session_persistence__session_handle",
+      "from": "session_persistence",
+      "to": "session_handle",
+      "kind": "dependency",
+      "label": "按访问模式返回",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 309,
+          "end_line": 331
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "中断回合的结束事件",
+      "items": [
+        "读打开时只在内存补齐，persistedEventCount 记录原始条数。写打开时若有缺口，还会向句柄追加结束事件。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "刷新与关闭",
+      "items": [
+        "有句柄时，flush 串行追加尚未提交的事件，成功后才推进 storedCount。close 单独排队关闭句柄。"
+      ]
+    }
+  ]
+}

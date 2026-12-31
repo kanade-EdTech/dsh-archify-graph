@@ -1,0 +1,597 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "用户输入如何进入 Agent",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/entry.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "输入来源"
+    },
+    {
+      "label": "接收与分流"
+    },
+    {
+      "label": "消息与命令"
+    },
+    {
+      "label": "接收结果"
+    },
+    {
+      "label": "后续处理"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "stage": 0,
+      "type": "frontend",
+      "label": "Web 与桌面端",
+      "sublabel": "会话输入框",
+      "sources": [
+        {
+          "path": "apps/desktop/src/main.ts",
+          "line": 882,
+          "end_line": 892
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/service.ts",
+          "line": 309,
+          "end_line": 322
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 272,
+          "end_line": 301
+        }
+      ],
+      "detail": "主会话提交内容、模式、时区和请求 ID。子会话改走 subagents.prompt，客户端先拒绝文件。"
+    },
+    {
+      "id": "cli",
+      "stage": 0,
+      "type": "frontend",
+      "label": "无界面命令行",
+      "sublabel": "dsh headless",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/cordis.patch.yml",
+          "line": 19,
+          "end_line": 29
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 330,
+          "end_line": 335
+        }
+      ]
+    },
+    {
+      "id": "ts",
+      "stage": 0,
+      "type": "frontend",
+      "label": "TypeScript SDK",
+      "sublabel": "内容块与时区",
+      "sources": [
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 351,
+          "end_line": 359
+        },
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 597,
+          "end_line": 610
+        }
+      ]
+    },
+    {
+      "id": "py",
+      "stage": 0,
+      "type": "frontend",
+      "label": "Python SDK",
+      "sublabel": "内容块与时区",
+      "sources": [
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 217,
+          "end_line": 228
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 251,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "id": "remote",
+      "stage": 1,
+      "type": "backend",
+      "label": "主会话请求",
+      "sublabel": "session.prompt",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 317,
+          "end_line": 340
+        }
+      ],
+      "detail": "检查非空内容与时区，把请求 ID 写入消息来源。空数组按续写请求处理。"
+    },
+    {
+      "id": "runner",
+      "stage": 1,
+      "type": "backend",
+      "label": "单次任务",
+      "sublabel": "创建或恢复",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 330,
+          "end_line": 335
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 357,
+          "end_line": 374
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 403,
+          "end_line": 408
+        }
+      ],
+      "detail": "任务为空白时抛错。指定会话 ID 时检查能否接管该会话。"
+    },
+    {
+      "id": "rpc",
+      "stage": 1,
+      "type": "backend",
+      "label": "SDK 服务端",
+      "sublabel": "JSON-RPC",
+      "sources": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 651,
+          "end_line": 668
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 393,
+          "end_line": 405
+        }
+      ],
+      "detail": "session/prompt 直接提交。session/query 检查首个文本块能否匹配已注册命令。"
+    },
+    {
+      "id": "admit",
+      "stage": 2,
+      "type": "security",
+      "label": "主会话准入",
+      "sublabel": "去重与附件校验",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 353,
+          "end_line": 375
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 381,
+          "end_line": 408
+        }
+      ],
+      "detail": "已接收的请求 ID 直接返回成功。空数组只允许在可续写、没有冲突输入且模式为 queue 时提交。"
+    },
+    {
+      "id": "prompt",
+      "stage": 2,
+      "type": "backend",
+      "label": "SDK 提交",
+      "sublabel": "校验活跃实例",
+      "sources": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 363,
+          "end_line": 382
+        }
+      ],
+      "detail": "接收附件前后核对 Agent 实例，成功调用 followup 后返回 messageId。"
+    },
+    {
+      "id": "cmd",
+      "stage": 2,
+      "type": "backend",
+      "label": "原生命令",
+      "sublabel": "按命令分派",
+      "sources": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 405,
+          "end_line": 427
+        }
+      ]
+    },
+    {
+      "id": "receipt",
+      "stage": 3,
+      "type": "frontend",
+      "label": "主会话反馈",
+      "sublabel": "接受或拒绝",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 303,
+          "end_line": 312
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 323,
+          "end_line": 334
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 409,
+          "end_line": 418
+        }
+      ],
+      "detail": "重复请求可返回已有的接收结果。附件无效等拒绝会更新 promptError。"
+    },
+    {
+      "id": "agent",
+      "stage": 3,
+      "type": "backend",
+      "label": "Agent 投递",
+      "sublabel": "followup / steer",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 183
+        }
+      ],
+      "detail": "followup 排到下一轮，steer 通常排到下一步。当前活动已取消时，唤醒输入统一排到下一轮。"
+    },
+    {
+      "id": "outcome",
+      "stage": 3,
+      "type": "frontend",
+      "label": "命令调用方",
+      "sublabel": "执行结果或错误",
+      "sources": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 418,
+          "end_line": 427
+        },
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 601,
+          "end_line": 610
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 255,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "stage": 4,
+      "type": "messagebus",
+      "label": "收件箱",
+      "sublabel": "下一轮或下一步",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 174
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 301,
+          "end_line": 315
+        }
+      ],
+      "detail": "用 agent/inbox/spliced 记录规范化的队列变更，并为新增消息发出插入通知。"
+    }
+  ],
+  "flows": [
+    {
+      "id": "web-to-remote",
+      "from": "web",
+      "to": "remote",
+      "label": "主会话提交",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 272,
+          "end_line": 280
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 317,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "cli-to-runner",
+      "from": "cli",
+      "to": "runner",
+      "label": "参数或标准输入",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/cordis.patch.yml",
+          "line": 23,
+          "end_line": 29
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 330,
+          "end_line": 335
+        }
+      ]
+    },
+    {
+      "id": "ts-to-rpc",
+      "from": "ts",
+      "to": "rpc",
+      "label": "提示或查询",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 351,
+          "end_line": 359
+        },
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 597,
+          "end_line": 601
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 651,
+          "end_line": 668
+        }
+      ]
+    },
+    {
+      "id": "py-to-rpc",
+      "from": "py",
+      "to": "rpc",
+      "label": "提示或查询",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 217,
+          "end_line": 228
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 251,
+          "end_line": 255
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 651,
+          "end_line": 668
+        }
+      ]
+    },
+    {
+      "id": "remote-to-admit",
+      "from": "remote",
+      "to": "admit",
+      "label": "请求与来源",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 332,
+          "end_line": 340
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 353,
+          "end_line": 356
+        }
+      ]
+    },
+    {
+      "id": "runner-to-agent",
+      "from": "runner",
+      "to": "agent",
+      "label": "任务文本",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 403,
+          "end_line": 408
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "rpc-to-prompt",
+      "from": "rpc",
+      "to": "prompt",
+      "label": "直提或普通查询",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 651,
+          "end_line": 656
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 432,
+          "end_line": 437
+        }
+      ]
+    },
+    {
+      "id": "rpc-to-cmd",
+      "from": "rpc",
+      "to": "cmd",
+      "label": "命中命令",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 397,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "admit-to-receipt",
+      "from": "admit",
+      "to": "receipt",
+      "label": "回执或错误",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 353,
+          "end_line": 355
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 409,
+          "end_line": 418
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 303,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "id": "admit-to-agent",
+      "from": "admit",
+      "to": "agent",
+      "label": "新消息与模式",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 360,
+          "end_line": 365
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 408
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "end_line": 183
+        }
+      ]
+    },
+    {
+      "id": "prompt-to-agent",
+      "from": "prompt",
+      "to": "agent",
+      "label": "用户消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 372,
+          "end_line": 382
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "cmd-to-outcome",
+      "from": "cmd",
+      "to": "outcome",
+      "label": "执行结果或异常",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 418,
+          "end_line": 427
+        },
+        {
+          "path": "packages/sdk/client/src/client.ts",
+          "line": 601,
+          "end_line": 610
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/client.py",
+          "line": 255,
+          "end_line": 261
+        }
+      ],
+      "detail": "命中后的执行异常直接抛出，不会把失败命令当作普通提示再次提交。"
+    },
+    {
+      "id": "agent-to-inbox",
+      "from": "agent",
+      "to": "inbox",
+      "label": "目标与消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 183
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 301,
+          "end_line": 315
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "怎样理解回执",
+      "items": [
+        "Web 主会话按请求 ID 去重。SDK 的普通提示返回消息 ID。两者只确认接收。",
+        "无界面任务会等待 Agent 空闲和子任务收尾，再刷新会话并输出结果。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "收件箱中的时间顺序",
+      "items": [
+        "followup 进入下一轮，steer 通常进入下一步。当前活动已取消时，两者都进入下一轮。",
+        "图中展示用户向主会话发送消息的路径。桌面端和 Web 另有子会话专用入口。"
+      ]
+    }
+  ]
+}

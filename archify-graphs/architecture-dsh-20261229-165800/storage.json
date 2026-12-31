@@ -1,0 +1,852 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "04　会话写入、检索与恢复",
+    "subtitle": "上方沿活动会话看一次写入。下方从左侧的打开请求开始，看历史版本何时迁移、何时停止。",
+    "locale": "zh-CN",
+    "visual_preset": "signal-flow",
+    "output": "dsh-storage.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-architecture.html"
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "agent",
+      "type": "backend",
+      "icon": "bot",
+      "label": "活动 Agent",
+      "sublabel": "提交输入、回复和工具结果",
+      "row": 0,
+      "col": 0,
+      "explanation": "AgentLoop 和工具批次把事实记录在同一 Session。模型再次请求时从已提交记录派生历史。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 465
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 598
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "type": "database",
+      "icon": "cache",
+      "label": "内存会话日志",
+      "sublabel": "Session.append · 逐项编号",
+      "row": 0,
+      "col": 1,
+      "explanation": "先把事件加入 SessionData，再发布 session/event。批量追加时，整批已提交后才逐项通知。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 477,
+          "end_line": 497
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 403,
+          "end_line": 420
+        }
+      ]
+    },
+    {
+      "id": "buffer",
+      "type": "messagebus",
+      "icon": "queue",
+      "label": "活动写入器",
+      "sublabel": "事件排队 · 批量刷新",
+      "row": 0,
+      "col": 2,
+      "explanation": "按会话 ID 接收事件。定时写入与显式刷新共用排空流程，失败批次按原顺序放回缓冲区。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 279,
+          "end_line": 318
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 630
+        }
+      ]
+    },
+    {
+      "id": "disk",
+      "type": "database",
+      "icon": "bucket",
+      "label": "JSONL 会话文件",
+      "sublabel": "默认 session.v4.jsonl.zstd",
+      "row": 0,
+      "col": 3,
+      "explanation": "本次检出写入版本为 v4，默认使用 zstd。新会话先创建文件，后续追加事件。迁移保留原代。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 90,
+          "end_line": 95
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 86,
+          "end_line": 108
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "projection",
+      "type": "backend",
+      "icon": "chart",
+      "label": "业务投影与视图",
+      "sublabel": "收件箱 · 模型选择 · 界面",
+      "row": 1,
+      "col": 0,
+      "explanation": "状态按已提交事件推进。活动会话视图带序号，失败的投影读取会报告错误。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 204,
+          "end_line": 207
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        },
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 76,
+          "end_line": 92
+        }
+      ]
+    },
+    {
+      "id": "index",
+      "type": "database",
+      "icon": "search",
+      "label": "SQLite 搜索索引",
+      "sublabel": "支持子串匹配 · 可重建",
+      "row": 1,
+      "col": 1,
+      "explanation": "独立搜索组件跟踪实时事件，并通过持久化接口读取已保存会话。基础配置关闭预热，Web 在启动时开启后台预热。",
+      "sources": [
+        {
+          "path": "packages/bundle/web-app/cordis.patch.yml",
+          "line": 22,
+          "end_line": 33
+        },
+        {
+          "path": "packages/session-search/session-search-sqlite/src/source-persistence.ts",
+          "line": 621,
+          "end_line": 669
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 179,
+          "end_line": 185
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "backend",
+      "icon": "failure",
+      "label": "写入失败",
+      "sublabel": "保留批次 · 刷新可报错",
+      "row": 1,
+      "col": 2,
+      "explanation": "后台写失败会记录警告并暂停自动排空。显式刷新可以重试，仍失败时将错误交给调用方。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 308,
+          "end_line": 318
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 629
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 767,
+          "end_line": 784
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "type": "backend",
+      "icon": "server",
+      "label": "打开已有会话",
+      "sublabel": "恢复写入或只读访问",
+      "row": 2,
+      "col": 0,
+      "explanation": "恢复 Agent 时申请可写句柄。只读调用方读取历史后关闭句柄，不持有写入权。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 430,
+          "end_line": 436
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 51,
+          "end_line": 70
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "type": "backend",
+      "icon": "filter",
+      "label": "选择最高代",
+      "sublabel": "按文件名版本号比较",
+      "row": 2,
+      "col": 1,
+      "explanation": "只检查所选编码的规范文件名。选取最高版本后核对头部，不能以旧文件作为失败回退。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 256,
+          "end_line": 275
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 808,
+          "end_line": 821
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1471,
+          "end_line": 1489
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "type": "backend",
+      "icon": "sync",
+      "label": "相邻迁移",
+      "sublabel": "旧版事件 → 当前逻辑格式",
+      "row": 2,
+      "col": 2,
+      "explanation": "沿相邻版本组合转换，得到当前格式的事件。只读打开在内存使用结果。写打开才发布后继文件。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 813,
+          "end_line": 831
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 944,
+          "end_line": 956
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "type": "backend",
+      "icon": "download",
+      "label": "独占发布新代",
+      "sublabel": "验证后写入 · 保留原代",
+      "row": 2,
+      "col": 3,
+      "explanation": "以写方式打开历史版本时获取写入权，验证并发布当前代，返回可写句柄。不会依次写出所有中间版本。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 618
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 988,
+          "end_line": 1010
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "type": "backend",
+      "icon": "bookmark",
+      "label": "恢复 Agent",
+      "sublabel": "重放日志 · 恢复收件箱",
+      "row": 3,
+      "col": 0,
+      "explanation": "恢复时可补写中断回合的结束事件。会话进入注册表后恢复输入，完成 setup，再发布 Agent。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 85
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 449,
+          "end_line": 463
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 368,
+          "end_line": 391
+        }
+      ]
+    },
+    {
+      "id": "current",
+      "type": "backend",
+      "icon": "doc",
+      "label": "当前格式数据",
+      "sublabel": "校验事件 · 区分读写",
+      "row": 3,
+      "col": 1,
+      "explanation": "只读时对未收尾的回合仅在内存中补齐。写恢复会验证并保存补齐记录，随后重建消息视图。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 73,
+          "end_line": 85
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 118
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 242,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "readonly",
+      "type": "backend",
+      "icon": "eye",
+      "label": "只读视图",
+      "sublabel": "不发布新文件",
+      "row": 3,
+      "col": 2,
+      "explanation": "只读句柄提供逻辑事件，关闭后使用内存数据。历史会话不会仅因查看而升级文件。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 118
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 566,
+          "end_line": 593
+        }
+      ]
+    },
+    {
+      "id": "future",
+      "type": "backend",
+      "icon": "stop",
+      "label": "停止打开",
+      "sublabel": "版本过新 · 不回退",
+      "row": 1,
+      "col": 3,
+      "explanation": "打开高于当前支持范围的代会报错。旧文件仍存在也不能改读低代。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 843,
+          "end_line": 857
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1472,
+          "end_line": 1490
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "active",
+      "kind": "region",
+      "label": "活动会话与派生数据",
+      "wraps": [
+        "agent",
+        "log",
+        "projection",
+        "index"
+      ]
+    },
+    {
+      "id": "live",
+      "kind": "region",
+      "label": "后台写入与错误",
+      "wraps": [
+        "buffer",
+        "failed"
+      ]
+    },
+    {
+      "id": "load",
+      "kind": "region",
+      "label": "打开、迁移与恢复",
+      "wraps": [
+        "open",
+        "select",
+        "convert",
+        "publish",
+        "restore",
+        "current",
+        "readonly"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "agent-log",
+      "from": "agent",
+      "to": "log",
+      "label": "追加事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 459
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 587
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "log-agent",
+      "from": "log",
+      "to": "agent",
+      "label": "派生历史",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 600
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 730,
+          "end_line": 745
+        }
+      ]
+    },
+    {
+      "id": "log-buffer",
+      "from": "log",
+      "to": "buffer",
+      "label": "事件入队",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 487,
+          "end_line": 496
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 623
+        }
+      ]
+    },
+    {
+      "id": "buffer-disk",
+      "from": "buffer",
+      "to": "disk",
+      "label": "创建或追加",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 324,
+          "end_line": 345
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1153,
+          "end_line": 1168
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1688,
+          "end_line": 1704
+        }
+      ]
+    },
+    {
+      "id": "buffer-failed",
+      "from": "buffer",
+      "to": "failed",
+      "label": "批次写失败",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 308,
+          "end_line": 318
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 621
+        }
+      ]
+    },
+    {
+      "id": "failed-buffer",
+      "from": "failed",
+      "to": "buffer",
+      "label": "flush 重试",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 289,
+          "end_line": 306
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 623,
+          "end_line": 629
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 767,
+          "end_line": 784
+        }
+      ]
+    },
+    {
+      "id": "log-projection",
+      "from": "log",
+      "to": "projection",
+      "label": "更新状态",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 405,
+          "end_line": 411
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        }
+      ]
+    },
+    {
+      "id": "log-index",
+      "from": "log",
+      "to": "index",
+      "label": "观察实时事件",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session-search/session-search-sqlite/src/index.ts",
+          "line": 238,
+          "end_line": 250
+        }
+      ]
+    },
+    {
+      "id": "index-open",
+      "from": "index",
+      "to": "open",
+      "label": "索引历史时只读",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session-search/session-search-sqlite/src/source-persistence.ts",
+          "line": 621,
+          "end_line": 634
+        },
+        {
+          "path": "packages/session-search/session-search-sqlite/src/source-persistence.ts",
+          "line": 648,
+          "end_line": 669
+        },
+        {
+          "path": "packages/session-search/session-search-sqlite/README.md",
+          "line": 12,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "open-select",
+      "from": "open",
+      "to": "select",
+      "label": "查找日志",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 566,
+          "end_line": 576
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 604
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 808,
+          "end_line": 813
+        }
+      ]
+    },
+    {
+      "id": "select-future",
+      "from": "select",
+      "to": "future",
+      "label": "高于 v4",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 843,
+          "end_line": 857
+        },
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 90,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "select-current",
+      "from": "select",
+      "to": "current",
+      "label": "当前代",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 858,
+          "end_line": 880
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 73,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "select-convert",
+      "from": "select",
+      "to": "convert",
+      "label": "受支持的旧代",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 813,
+          "end_line": 831
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        }
+      ]
+    },
+    {
+      "id": "convert-publish",
+      "from": "convert",
+      "to": "publish",
+      "label": "写打开",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "publish-disk",
+      "from": "publish",
+      "to": "disk",
+      "label": "新增 v4",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 988,
+          "end_line": 1010
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 129
+        },
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 90,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "convert-readonly",
+      "from": "convert",
+      "to": "readonly",
+      "label": "只读旧代",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 566,
+          "end_line": 593
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "current-readonly",
+      "from": "current",
+      "to": "readonly",
+      "label": "只读",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "current-restore",
+      "from": "current",
+      "to": "restore",
+      "label": "写恢复",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 85
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 449,
+          "end_line": 463
+        }
+      ]
+    },
+    {
+      "id": "publish-restore",
+      "from": "publish",
+      "to": "restore",
+      "label": "按写模式恢复",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 605,
+          "end_line": 618
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 84
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 449,
+          "end_line": 463
+        }
+      ],
+      "detail": "先发布并打开新一代，SessionData 读取和校验事件，按需补齐中断回合，再交给 Agent 工厂。"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "何时能确认写入",
+      "items": [
+        "收到 session/event 只能确认内存提交。调用方等待 sessions.flush，JSONL 写入器排空缓冲后才返回。",
+        "关闭 Agent 时先取消并等到空闲，再释放作用域、关闭数据句柄并退出注册表。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "查询、搜索与附件分开",
+      "items": [
+        "sessionQuery 处理精确读取和会话关系，其索引默认关闭。sessionSearch 使用单独的 SQLite 库，Web 启动时会预热。",
+        "附件字节单独按内容存储，消息保留引用。设置和通用键值数据另有存储服务。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "打开与分叉的差别",
+      "items": [
+        "stat 和 list 只检查头部。open 才读取并按需转换事件。早期 v0 使用不带版本号的文件名。",
+        "分叉先排空父会话已打开的写入器，按指定位置创建子会话数据，再经注册表创建子 Agent。"
+      ]
+    }
+  ]
+}

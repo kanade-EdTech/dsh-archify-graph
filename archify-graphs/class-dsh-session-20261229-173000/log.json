@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "会话接口、事件追加与模型历史",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-session-20261229-173000/dsh-class-log.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "同名接口与实现",
+        "focus": [
+          "store_iface",
+          "session_store",
+          "session_iface",
+          "session_impl"
+        ],
+        "note": "接口位于 dsh-session，具体类位于 dsh-session-store。prepare 由数据包扩充。"
+      },
+      {
+        "id": "focus_2",
+        "label": "可见内容的变化",
+        "focus": [
+          "session_iface",
+          "session_impl",
+          "session_data",
+          "surface_manager",
+          "session_surface"
+        ],
+        "note": "追加事件与更新可见消息索引各有职责。"
+      }
+    ],
+    "parentHref": "dsh-class-session.html"
+  },
+  "types": [
+    {
+      "id": "store_iface",
+      "label": "SessionStore",
+      "kind": "interface",
+      "sublabel": "ctx.sessions · 会话服务接口",
+      "methods": [
+        {
+          "name": "prepare",
+          "visibility": "public",
+          "parameters": "data: SessionData, options: SessionConstructionOptions",
+          "returns": "Session",
+          "abstract": true
+        },
+        {
+          "name": "enter",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "() => void",
+          "abstract": true
+        },
+        {
+          "name": "announce",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "Promise<boolean>",
+          "abstract": true
+        },
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "id: SessionId",
+          "returns": "Session | undefined",
+          "abstract": true
+        },
+        {
+          "name": "list",
+          "visibility": "public",
+          "returns": "Session[]",
+          "abstract": true
+        },
+        {
+          "name": "registerMessageProjection",
+          "visibility": "public",
+          "parameters": "projection: SessionMessageProjection",
+          "returns": "() => Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/augment.ts",
+          "line": 23,
+          "end_line": 23
+        },
+        {
+          "path": "packages/core/session/src/store.ts",
+          "line": 16,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "session_store",
+      "label": "SessionStore",
+      "kind": "class",
+      "sublabel": "dsh-session-store · 活跃会话表",
+      "detail": "flush 等待所有监听器。若存在拒绝，抛出其中一个失败原因。成功时仅表示是否有监听器。",
+      "methods": [
+        {
+          "name": "prepare",
+          "visibility": "public",
+          "parameters": "data: SessionData, options: SessionConstructionOptions",
+          "returns": "Session"
+        },
+        {
+          "name": "enter",
+          "visibility": "public",
+          "parameters": "session: SessionInterface",
+          "returns": "() => void"
+        },
+        {
+          "name": "announce",
+          "visibility": "public",
+          "parameters": "session: SessionInterface",
+          "returns": "void"
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "parameters": "session: SessionInterface",
+          "returns": "Promise<boolean>"
+        },
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "id: SessionId",
+          "returns": "SessionInterface | undefined"
+        },
+        {
+          "name": "list",
+          "visibility": "public",
+          "returns": "SessionInterface[]"
+        },
+        {
+          "name": "registerMessageProjection",
+          "visibility": "public",
+          "parameters": "projection: SessionMessageProjection",
+          "returns": "() => Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 618,
+          "end_line": 674
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 721,
+          "end_line": 799
+        }
+      ]
+    },
+    {
+      "id": "session_iface",
+      "label": "Session",
+      "kind": "interface",
+      "sublabel": "dsh-session · 事件日志接口",
+      "detail": "两个 append 重载分别用于批量输入和单条事件。单条表面事件还要求匹配的 SurfaceIntent。",
+      "attributes": [
+        {
+          "name": "header",
+          "visibility": "public",
+          "type": "SessionHeader"
+        },
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "inheritedEventCount",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "surface",
+          "visibility": "public",
+          "type": "SessionSurface"
+        }
+      ],
+      "methods": [
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "inputs: readonly SessionEventInput[]",
+          "returns": "readonly SessionEvent[]",
+          "abstract": true
+        },
+        {
+          "name": "append<T extends SessionEventType>",
+          "visibility": "public",
+          "parameters": "type: T, data: SessionEventMap[T], ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []",
+          "returns": "SessionEvent<T>",
+          "abstract": true
+        },
+        {
+          "name": "readEvents",
+          "visibility": "public",
+          "parameters": "fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset",
+          "returns": "Promise<readonly SessionEvent[]>",
+          "abstract": true
+        },
+        {
+          "name": "requestHeader",
+          "visibility": "public",
+          "returns": "EpochHeader | undefined",
+          "abstract": true
+        },
+        {
+          "name": "requestContext",
+          "visibility": "public",
+          "returns": "RequestContext | undefined",
+          "abstract": true
+        },
+        {
+          "name": "toolHistory",
+          "visibility": "public",
+          "returns": "ToolHistory",
+          "abstract": true
+        },
+        {
+          "name": "deriveMessages",
+          "visibility": "public",
+          "returns": "Message[]",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 31,
+          "end_line": 99
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 117,
+          "end_line": 196
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 203,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "session_impl",
+      "label": "Session",
+      "kind": "class",
+      "sublabel": "dsh-session-store · 日志实现",
+      "attributes": [
+        {
+          "name": "log",
+          "visibility": "private",
+          "type": "SessionEvent[]"
+        },
+        {
+          "name": "data",
+          "visibility": "private",
+          "type": "SessionData"
+        },
+        {
+          "name": "surfaceManager",
+          "visibility": "private",
+          "type": "SurfaceManager"
+        }
+      ],
+      "methods": [
+        {
+          "name": "fromData",
+          "visibility": "public",
+          "static": true,
+          "parameters": "data: SessionData, options: SessionConstructionOptions & { readonly projections?: readonly SessionMessageProjection[] }",
+          "returns": "Session"
+        },
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "inputs: readonly SessionEventInput[]",
+          "returns": "readonly SessionEvent[]"
+        },
+        {
+          "name": "append<T extends SessionEventType>",
+          "visibility": "public",
+          "parameters": "type: T, data: SessionEventMap[T], ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []",
+          "returns": "SessionEvent<T>"
+        },
+        {
+          "name": "toolHistory",
+          "visibility": "public",
+          "returns": "ToolHistory"
+        },
+        {
+          "name": "deriveMessages",
+          "visibility": "public",
+          "returns": "Message[]"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 211,
+          "end_line": 253
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 360,
+          "end_line": 366
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 564,
+          "end_line": 583
+        }
+      ]
+    },
+    {
+      "id": "session_surface",
+      "label": "SessionSurface",
+      "kind": "interface",
+      "sublabel": "可见事件序号与变更计数",
+      "attributes": [
+        {
+          "name": "nodes",
+          "visibility": "public",
+          "type": "readonly SessionSeq[]"
+        },
+        {
+          "name": "systemNodes",
+          "visibility": "public",
+          "type": "readonly SystemSurfaceNode[]"
+        },
+        {
+          "name": "contentGeneration",
+          "visibility": "public",
+          "type": "number"
+        },
+        {
+          "name": "replaceGeneration",
+          "visibility": "public",
+          "type": "number"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session/src/surface.ts",
+          "line": 252,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "surface_manager",
+      "label": "SurfaceManager",
+      "kind": "class",
+      "sublabel": "维护模型可见消息的索引",
+      "methods": [
+        {
+          "name": "validateNext",
+          "visibility": "public",
+          "parameters": "event: SessionEvent",
+          "returns": "void"
+        },
+        {
+          "name": "prepareBatch",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[]",
+          "returns": "() => void"
+        },
+        {
+          "name": "deriveEventMessage",
+          "visibility": "public",
+          "parameters": "event: SessionEvent",
+          "returns": "Message | null"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 296,
+          "end_line": 337
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 391,
+          "end_line": 391
+        }
+      ]
+    },
+    {
+      "id": "session_data",
+      "label": "SessionData",
+      "kind": "interface",
+      "sublabel": "可写数据与关闭操作",
+      "methods": [
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[]",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "readonlyView",
+          "visibility": "public",
+          "returns": "ReadonlySessionData",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 260
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "session_store__store_iface",
+      "from": "session_store",
+      "to": "store_iface",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 618,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "session_store__session_iface",
+      "from": "session_store",
+      "to": "session_iface",
+      "kind": "aggregation",
+      "label": "登记",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 674,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 795,
+          "end_line": 801
+        }
+      ]
+    },
+    {
+      "id": "session_store__session_impl",
+      "from": "session_store",
+      "to": "session_impl",
+      "kind": "dependency",
+      "label": "prepare 调用 fromData",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 666,
+          "end_line": 672
+        }
+      ]
+    },
+    {
+      "id": "session_impl__session_iface",
+      "from": "session_impl",
+      "to": "session_iface",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 211,
+          "end_line": 211
+        }
+      ]
+    },
+    {
+      "id": "session_impl__session_data",
+      "from": "session_impl",
+      "to": "session_data",
+      "kind": "association",
+      "label": "追加已验证事件",
+      "detail": "会话保留写数据引用。默认驱动在释放时关闭数据。",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 217,
+          "end_line": 222
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 399,
+          "end_line": 416
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 481,
+          "end_line": 494
+        }
+      ]
+    },
+    {
+      "id": "store_iface__session_iface",
+      "from": "store_iface",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "准备并查询会话",
+      "citations": [
+        {
+          "path": "packages/core/session/src/store.ts",
+          "line": 49,
+          "end_line": 88
+        },
+        {
+          "path": "packages/core/session-data/src/augment.ts",
+          "line": 11,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "session_iface__session_surface",
+      "from": "session_iface",
+      "to": "session_surface",
+      "kind": "association",
+      "label": "公开可见序列",
+      "citations": [
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 31,
+          "end_line": 34
+        }
+      ]
+    },
+    {
+      "id": "session_impl__surface_manager",
+      "from": "session_impl",
+      "to": "surface_manager",
+      "kind": "composition",
+      "label": "重放并校验变更",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 257,
+          "end_line": 266
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 399,
+          "end_line": 415
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 481,
+          "end_line": 492
+        }
+      ]
+    },
+    {
+      "id": "surface_manager__session_surface",
+      "from": "surface_manager",
+      "to": "session_surface",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 296,
+          "end_line": 296
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "批量追加",
+      "items": [
+        "先校验整批事件的可见性变更，再写入日志、追加数据并应用索引，最后逐条通知。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "刷新结果",
+      "items": [
+        "flush 返回 false 表示没有监听器，true 表示至少有一个监听器且全部成功。监听器失败会让调用失败。"
+      ]
+    }
+  ],
+  "layout": {
+    "mode": "grid",
+    "gapX": 158
+  }
+}

@@ -1,0 +1,1287 @@
+{
+  "schema_version": 1,
+  "diagram_type": "timeline",
+  "meta": {
+    "title": "DeepSeek Harness 项目演进时间线",
+    "subtitle": "2026.06.10 – 12.26　·　56 个里程碑　·　56 个本地标签 + 10 条早期归档　·　北京时间",
+    "locale": "zh-CN",
+    "visual_preset": "signal-flow",
+    "output": "dsh-timeline.html",
+    "evidence": "observed",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "phase_foundation",
+        "label": "6–7 月 · 插件与工具",
+        "focus": [
+          "repo_init",
+          "cordis_kernel",
+          "models",
+          "persist",
+          "acp_bridge",
+          "replay",
+          "subagents",
+          "compaction",
+          "reconstructable_llm",
+          "mcp_lsp",
+          "ptc_acp",
+          "sandbox_mcp",
+          "parallel_tools",
+          "python_sdk",
+          "goal_skills",
+          "web_cli",
+          "workspace_store",
+          "ts_sdk",
+          "session_projection"
+        ],
+        "note": "从 Cordis 和事件日志开始，依次接入模型、子代理、工具运行时、Web 和双语言 SDK。"
+      },
+      {
+        "id": "phase_expansion",
+        "label": "8–9 月 · 发布与兼容",
+        "focus": [
+          "windows_acl",
+          "early_tags",
+          "v010_rc7",
+          "team_runtime",
+          "profiles",
+          "auto_review",
+          "desktop_electron",
+          "session_migrations",
+          "v012",
+          "plugins",
+          "v3_stream",
+          "node_ptc",
+          "browser_cua_ssh",
+          "v4_writer",
+          "signin",
+          "first_v4",
+          "v020_rc1"
+        ],
+        "note": "从最早的预发布记录跟踪 V0 至 V4 的迁移，区分写入格式、标签和发布凭据。"
+      },
+      {
+        "id": "phase_october",
+        "label": "10 月 · 远程协作",
+        "focus": [
+          "worktree",
+          "peer_remote_access",
+          "v021",
+          "liveshare",
+          "team_collab"
+        ],
+        "note": "工作树、远程授权和共享会话支持多人协作，团队投影精简为任务和模式。"
+      },
+      {
+        "id": "phase_hardening",
+        "label": "11 月 · 运行时与桌面",
+        "focus": [
+          "v022_rc1",
+          "ts_only_ptc",
+          "v023",
+          "desktop_channels",
+          "shared_texture"
+        ],
+        "note": "PTC 限定 TypeScript，桌面端调整更新通道并接入 Office 只读预览。"
+      },
+      {
+        "id": "phase_v04",
+        "label": "12 月 · 状态与检索",
+        "focus": [
+          "data_service",
+          "im_bundle",
+          "session_data_env",
+          "v030_rc1",
+          "builtin_cua",
+          "v040alpha",
+          "ts7_default",
+          "search",
+          "agent_registry",
+          "v040_rc1"
+        ],
+        "note": "会话数据层管理状态，工作区关联环境。独立全文检索与统一代理创建接口进入 0.4 系列。"
+      }
+    ]
+  },
+  "layout": {
+    "width": 1400,
+    "breaks": "none"
+  },
+  "lanes": [
+    {
+      "id": "releases",
+      "label": "版本与工程"
+    },
+    {
+      "id": "kernel",
+      "label": "内核与运行时"
+    },
+    {
+      "id": "data",
+      "label": "会话与存储"
+    },
+    {
+      "id": "capabilities",
+      "label": "工具与沙箱"
+    },
+    {
+      "id": "surfaces",
+      "label": "客户端与 SDK"
+    },
+    {
+      "id": "collab",
+      "label": "协作与集成"
+    }
+  ],
+  "events": [
+    {
+      "id": "repo_init",
+      "at": "2026-06-10",
+      "lane": "releases",
+      "kind": "default",
+      "title": "仓库初始化",
+      "detail": "首个提交加入 README、AGENTS.md 和 CLAUDE.md 链接。同日补上微内核需求与架构文档入口。（b67e81ac97）",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 1,
+          "end_line": 7
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 7,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "id": "cordis_kernel",
+      "at": "2026-06-11",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "Cordis 插件内核",
+      "detail": "仓库引入 Cordis 源码、抽象服务和 Agent Loop 插件。会话以追加事件为准，模型消息由日志生成。（72688a3888）",
+      "sources": [
+        {
+          "path": "vendor/README.md",
+          "line": 1,
+          "end_line": 5
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 7,
+          "end_line": 11
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-06-11-event-sourced-sessions.md",
+          "line": 11,
+          "end_line": 15
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "models",
+      "at": "2026-06-13",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "DeepSeek 与 pi-ai",
+      "detail": "添加 DeepSeek 与 pi-ai 模型适配器，并在工具执行前校验模型生成的参数。（ab19fed77c）",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "persist",
+      "at": "2026-06-15",
+      "lane": "data",
+      "kind": "change",
+      "title": "JSONL 与 SQLite",
+      "detail": "同一会话持久化接口接入 JSONL 和 SQLite。6 月 16 日，两种后端都开始保留意外中断的轮次。（df4b7d3d9a）",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "acp_bridge",
+      "at": "2026-06-16",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "编辑器接入 ACP",
+      "detail": "编辑器经标准输入输出上的 JSON-RPC 驱动代理，单个 ACP 进程可服务多个会话。（fb9636db44）",
+      "sources": [
+        {
+          "path": "packages/acp/acp/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "at": "2026-06-19",
+      "lane": "releases",
+      "kind": "default",
+      "title": "录制与回放测试",
+      "detail": "6 月 16 日仓库转用 pnpm。19 日 ACP 示例加入模型流录制、回放和握手快照，使测试可以复用已录制的响应。（81d434896d）",
+      "sources": [
+        {
+          "path": "packages/test-support/session-snapshot/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "docs/testing.md",
+          "line": 14,
+          "end_line": 17
+        },
+        {
+          "path": "package.json",
+          "line": 7,
+          "end_line": 9
+        }
+      ]
+    },
+    {
+      "id": "subagents",
+      "at": "2026-06-21",
+      "lane": "collab",
+      "kind": "change",
+      "title": "子代理委派",
+      "detail": "先定义子代理接口、模拟后端和委派工具。6 月 22 日增加进程内的全新子会话和继承历史的分支会话。（1a81f2cccd）",
+      "sources": [
+        {
+          "path": "packages/subagent/subagent/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/subagent/subagent-fork-in-process/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "compaction",
+      "at": "2026-06-25",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "压缩对话历史",
+      "detail": "6 月 22 日定义压缩服务，25 日加入基础实现。长对话可用摘要替换较早的上下文。（aa9afcefc7）",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "reconstructable_llm",
+      "at": "2026-07-06",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "从日志重建请求",
+      "detail": "加入请求一致性检查。重建模型输入时，需要会话日志及其引用的不可变内容。模型的实时输出另由快照录制。（65d644b161）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-07-05-reconstructable-requests.md",
+          "line": 15,
+          "end_line": 19
+        },
+        {
+          "path": "docs/testing.md",
+          "line": 14,
+          "end_line": 17
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "mcp_lsp",
+      "at": "2026-07-07",
+      "lane": "collab",
+      "kind": "change",
+      "title": "MCP 客户端",
+      "detail": "MCP 客户端接入外部服务的工具。7 月 16 日新增 LSP 服务、标准输入输出提供方和代码导航工具。（1fbe7c39d4）",
+      "sources": [
+        {
+          "path": "packages/mcp/mcp-client/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/lsp/lsp/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "ptc_acp",
+      "at": "2026-07-08",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "用代码调用工具",
+      "detail": "6 月 15 日提出 Code Mode。7 月 8 日实现工具 SDK 生成、run_code 和工作线程运行时。8 月 27 日统一采用 PTC 名称，保留持久化词汇。（b59d245c7c）",
+      "sources": [
+        {
+          "path": "packages/core/tool-registry-ptc/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": ".agents/notes/implemented/feature/2026-06-15-ptc.md",
+          "line": 19,
+          "end_line": 24
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "sandbox_mcp",
+      "at": "2026-07-10",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "沙箱与单次审批",
+      "detail": "子进程按平台选择沙箱。命令被拒后，扩大权限重试需要审批。7 月 14 日将 Linux Landlock 启动器源码纳入 native 目录。（7b8c3a9b40）",
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/interaction/user-approval/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "native/README.md",
+          "line": 1,
+          "end_line": 5
+        }
+      ]
+    },
+    {
+      "id": "parallel_tools",
+      "at": "2026-07-13",
+      "lane": "releases",
+      "kind": "change",
+      "title": "工具调用按条件并行",
+      "detail": "循环可并行执行允许并发的工具调用。不能安全并发的调用仍按顺序执行。（7ea1bf119f）",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/README.md",
+          "line": 28,
+          "end_line": 31
+        },
+        {
+          "path": "packages/core/agent-loop/README.md",
+          "line": 221,
+          "end_line": 224
+        }
+      ]
+    },
+    {
+      "id": "python_sdk",
+      "at": "2026-07-13",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "Python SDK",
+      "detail": "加入 Python 客户端与运行时分发包。客户端通过 JSON-RPC 驱动子进程，并为单文件可执行程序补上快照测试。（ade150b719）",
+      "sources": [
+        {
+          "path": "python/README.md",
+          "line": 1,
+          "end_line": 16
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-07-10-single-file-executable-sdk-runtime-distribution.md",
+          "line": 9,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "goal_skills",
+      "at": "2026-07-19",
+      "lane": "collab",
+      "kind": "change",
+      "title": "跨轮次目标",
+      "detail": "将目标保存在会话中并增加目标命令。技能目录自 7 月 10 日进入会话前缀，27 日支持热刷新。（a525776015）",
+      "sources": [
+        {
+          "path": "packages/goal/goal/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/skill/tool-skill/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "web_cli",
+      "at": "2026-07-22",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "Web 与 dsh 命令行",
+      "detail": "7 月 17 日建立独立终端界面包。22 日提交 apps/web 应用骨架和 dsh 命令行，支持个人配置覆盖和恢复会话。（a6a3807a07）",
+      "sources": [
+        {
+          "path": "apps/web/package.json",
+          "line": 1,
+          "end_line": 4
+        },
+        {
+          "path": "apps/cli/README.md",
+          "line": 1,
+          "end_line": 16
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "workspace_store",
+      "at": "2026-07-25",
+      "lane": "data",
+      "kind": "change",
+      "title": "工作区持久化",
+      "detail": "存储服务按数据域组织键值记录，支持 JSON 和 SQLite 后端。工作区获得可持久保存的标识。（013e6f8769）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-07-24-domain-kv-storage-and-workspace.md",
+          "line": 11,
+          "end_line": 21
+        },
+        {
+          "path": "packages/storage/storage-domain/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "ts_sdk",
+      "at": "2026-07-27",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "TypeScript SDK",
+      "detail": "增加 TypeScript 客户端、共享通信协议和 SDK 子代理后端。两个语言的客户端均可驱动独立的 Harness 进程。（4ad37344a8）",
+      "sources": [
+        {
+          "path": "packages/sdk/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "python/README.md",
+          "line": 1,
+          "end_line": 5
+        }
+      ]
+    },
+    {
+      "id": "session_projection",
+      "at": "2026-07-27",
+      "lane": "data",
+      "kind": "change",
+      "title": "会话投影与命令日志",
+      "detail": "会话投影为客户端提供当前状态。命令开始与结束分别记录为 command/run 和 command/done，通过命令标识配对。（fa331c6399）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-07-27-session-projection-and-command-log.md",
+          "line": 13,
+          "end_line": 21
+        },
+        {
+          "path": "packages/session/session-projection/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "windows_acl",
+      "at": "2026-08-08",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "Windows 写入隔离",
+      "detail": "Windows 本地沙箱用受限令牌与访问控制列表限制写入范围。（f64ba40f43）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/feature/2026-08-08-windows-acl-restricted-token-sandbox.md",
+          "line": 9,
+          "end_line": 13
+        }
+      ]
+    },
+    {
+      "id": "early_tags",
+      "at": "2026-08-11",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.0.1-rc.1 归档起点",
+      "detail": "归档首条为 0.0.1-rc.1，源时间为 8 月 10 日 19:25 UTC，换算为北京时间是 11 日凌晨。前 10 条仅存归档记录，未列发布时间。（aa6d0b6efd）",
+      "sources": [
+        {
+          "path": "docs/persistence-changes/releases/manifest.json",
+          "line": 3,
+          "end_line": 10
+        },
+        {
+          "path": "docs/persistence-changes/releases/README.md",
+          "line": 26,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "v010_rc7",
+      "at": "2026-08-17",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.1.0-rc.7 已发布",
+      "detail": "本地最早的标签，也是归档中第一条有发布时间的记录。8 月 19 日为 rc.8，21 日进入 0.1.1，28 日进入 0.1.2。（99f6f02fec）",
+      "sources": [
+        {
+          "path": "docs/persistence-changes/releases/manifest.json",
+          "line": 64,
+          "end_line": 75
+        },
+        {
+          "path": "docs/persistence-changes/releases/README.md",
+          "line": 42,
+          "end_line": 46
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "team_runtime",
+      "at": "2026-08-18",
+      "lane": "collab",
+      "kind": "change",
+      "title": "团队任务协作",
+      "detail": "Agent Teams 运行时支持持久化协作。8 月 26 日添加实验性命令行和 Web 配置。（3546f595b9）",
+      "sources": [
+        {
+          "path": "packages/team/agent-team/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "profiles",
+      "at": "2026-08-23",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "统一应用启动入口",
+      "detail": "仓库要求受支持的 Node 应用通过 dsh 和命名配置启动。ACP 与 TypeScript SDK 同日调整，Python SDK 次日跟进。（3b33ca058f）",
+      "sources": [
+        {
+          "path": "docs/architecture.md",
+          "line": 33,
+          "end_line": 38
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-08-22-single-dsh-application-launcher.md",
+          "line": 15,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "auto_review",
+      "at": "2026-08-29",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "自动审批模式",
+      "detail": "新增实验性自动审批模式。9 月 3 日按调用逐项授权，4 日加入风险分类。（b3b7e00449）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/feature/2026-08-28-auto-review.md",
+          "line": 9,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "desktop_electron",
+      "at": "2026-08-31",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "Electron 打包",
+      "detail": "7 月 19 日已有 Electron 可视化原型。8 月 31 日加入 apps/desktop 打包工程，9 月 10 日改为复用 Web 界面的桌面外壳。（19444907f0）",
+      "sources": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 5,
+          "end_line": 14
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-09-10-desktop-web-wrapper.md",
+          "line": 11,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "session_migrations",
+      "at": "2026-09-01",
+      "lane": "data",
+      "kind": "change",
+      "title": "逐代迁移 V0 → V1 → V2",
+      "detail": "9 月 1 日加入 V0 到 V1 的迁移，2 日 V2 开始内嵌助手流。3 日的 0.1.2-rc.1 仍写 V0，4 日的 0.1.3-alpha.1 已写 V2。归档中没有 V1 标签。（d1521ea783）",
+      "sources": [
+        {
+          "path": "docs/persistence-changes/historical-formats/README.md",
+          "line": 29,
+          "end_line": 44
+        },
+        {
+          "path": "packages/session/session-format-v1-to-v2/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "docs/persistence-changes/releases/README.md",
+          "line": 51,
+          "end_line": 53
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "v012",
+      "at": "2026-09-03",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.1.2-rc.1 · V0",
+      "detail": "历史格式文档以此标签保存 V0 样本。0.1.3 的两个 alpha 写入 V2，0.1.5-alpha.1 开始写入 V3。（a66e470204）",
+      "sources": [
+        {
+          "path": "docs/persistence-changes/historical-formats/README.md",
+          "line": 29,
+          "end_line": 35
+        },
+        {
+          "path": "docs/persistence-changes/releases/README.md",
+          "line": 51,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "plugins",
+      "at": "2026-09-04",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "按配置管理插件",
+      "detail": "插件管理器支持修改用户配置层。9 月 14 日接入当前配置的 Web 控件，15 日加入默认关闭的可选功能包。（dc969e2ee8）",
+      "sources": [
+        {
+          "path": "packages/boot/plugin-manager/README.md",
+          "line": 2,
+          "end_line": 15
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-09-21-experimental-capabilities-as-optional-bundles.md",
+          "line": 9,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "v3_stream",
+      "at": "2026-09-06",
+      "lane": "data",
+      "kind": "change",
+      "title": "V3 与流式迁移",
+      "detail": "9 月 4 日 JSONL 后端加入跨进程写入锁。6 日引入流式迁移并实现 V2 到 V3 的系统提示转换。8 日的 0.1.5-alpha.1 写入 V3。（e04cfc4c87）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.md",
+          "line": 24,
+          "end_line": 28
+        },
+        {
+          "path": "packages/session/session-format-v2-to-v3/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/README.md",
+          "line": 175,
+          "end_line": 175
+        }
+      ]
+    },
+    {
+      "id": "node_ptc",
+      "at": "2026-09-12",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "沙箱内执行 PTC",
+      "detail": "Node 运行时在会话沙箱策略下执行工具程序，补上仅靠工作线程无法提供的进程隔离。（8e19ec4962）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-09-11-sandboxed-node-ptc-runtime.md",
+          "line": 9,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "browser_cua_ssh",
+      "at": "2026-09-12",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "桌面操作与 SSH",
+      "detail": "接入桌面操作驱动和 SSH 远端执行服务。9 月 13 日另行提交按会话隔离的实验性浏览器后端。（af4ad05845）",
+      "sources": [
+        {
+          "path": "packages/computer-use/computer-use/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/ssh/ssh/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/browser-use/browser-use/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "v4_writer",
+      "at": "2026-09-16",
+      "lane": "data",
+      "kind": "change",
+      "title": "实现 V4 写入与迁移",
+      "detail": "16 日加入 V4 写入格式，18 日确定兼容基线，19 日合并。22 日的 0.1.7-alpha.1 已写 V4，同日 0.1.5-rc.3 仍写 V3。当前迁移保留旧代文件，缺少必需的子会话信息时拒绝转换正文。（669b724a78）",
+      "sources": [
+        {
+          "path": "packages/session/session-format-v3-to-v4/README.md",
+          "line": 43,
+          "end_line": 54
+        },
+        {
+          "path": "docs/session-format-status.md",
+          "line": 30,
+          "end_line": 39
+        },
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 93,
+          "end_line": 93
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "signin",
+      "at": "2026-09-20",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "账号登录",
+      "detail": "桌面端和客户端接入 DeepSeek 账号登录。11 月 6 日登录、凭据和远程账号接口归入同一服务，已有凭据可继续使用。（048297321a）",
+      "sources": [
+        {
+          "path": "packages/account/deepseek-account/README.md",
+          "line": 1,
+          "end_line": 12
+        },
+        {
+          "path": "docs/upgrade-guide/v0.2.2-rc.1/account-remote-provider/guide.md",
+          "line": 10,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "first_v4",
+      "at": "2026-09-22",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.1.7-alpha.1 · V4",
+      "detail": "按本地标签目标提交的时间排序，0.1.7-alpha.1 是首个写入 V4 的标签。当天稍后的 0.1.5-rc.3 仍写入 V3，两个系列并行。（c36a83ff6b）",
+      "sources": [
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 87,
+          "end_line": 93
+        },
+        {
+          "path": "docs/session-format-status.md",
+          "line": 20,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "v020_rc1",
+      "at": "2026-09-29",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.2.0-rc.2 佐证 V4",
+      "detail": "9 月 28 日的 rc.1 和 29 日的 rc.2 均写入 V4。项目用 rc.2 证明 V4 已发布，标签中首次出现 V4 的时间更早。（639ed01539）",
+      "sources": [
+        {
+          "path": "docs/session-format-status.md",
+          "line": 20,
+          "end_line": 24
+        },
+        {
+          "path": "docs/session-format-status.md",
+          "line": 42,
+          "end_line": 49
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "worktree",
+      "at": "2026-10-06",
+      "lane": "collab",
+      "kind": "change",
+      "title": "Git 工作树",
+      "detail": "会话可以创建并进入独立 Git 工作树。10 月 20 日 Forge 增加拉取请求面板和工作树会话，11 月 5 日归档清理由工作树服务接管。（c67a2d6fdf）",
+      "sources": [
+        {
+          "path": "packages/experimental/worktree/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/experimental/forge/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "peer_remote_access",
+      "at": "2026-10-13",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "拒绝未授权远程调用",
+      "detail": "主机识别远程调用者，按角色检查非所有者可调用的方法和可接收的事件。未获授权的调用由主机拒绝。（f6316536ea）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-10-12-peer-principal-and-remote-access.md",
+          "line": 13,
+          "end_line": 19
+        },
+        {
+          "path": "packages/api/remote-access/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "v021",
+      "at": "2026-10-16",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.2.1-rc.1",
+      "detail": "0.2.1 从 10 月 3 日的 alpha.1 到 29 日的 rc.5，共 10 个标签。Web 接管自动化任务，后续配置无需再选旧的定时任务包。（1600d8a1e1）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.2.0-rc.2/schedule-bundle-retired/guide.md",
+          "line": 12,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "liveshare",
+      "at": "2026-10-28",
+      "lane": "collab",
+      "kind": "change",
+      "title": "共享会话",
+      "detail": "10 月 23 日定义共享协议，28 日接入主机、访客与客户端。会话所有者可限制访客的读写权限。（635d9c88f6）",
+      "sources": [
+        {
+          "path": "packages/experimental/liveshare/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/api/remote-access/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "team_collab",
+      "at": "2026-10-29",
+      "lane": "collab",
+      "kind": "change",
+      "title": "精简团队投影",
+      "detail": "团队投影保留任务、保存的模式和恢复信息。成员发现与消息通信复用子代理工具，旧成员名单和邮箱退出投影。（6c05579452）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/simplification/2026-10-29-team-task-only-projection.md",
+          "line": 9,
+          "end_line": 15
+        },
+        {
+          "path": "packages/team/agent-team/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "v022_rc1",
+      "at": "2026-11-04",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.2.2-rc.1",
+      "detail": "该标签包含模型列表自动刷新。账号服务整合在 11 月 6 日提交，首个包含它的本地标签是 11 日的 rc.2。18 日到达 rc.5。（66491b05e3）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.2.1-rc.4/model-listing-refresh/guide.md",
+          "line": 3,
+          "end_line": 13
+        },
+        {
+          "path": "docs/upgrade-guide/v0.2.2-rc.1/account-remote-provider/guide.md",
+          "line": 10,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "ts_only_ptc",
+      "at": "2026-11-12",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "PTC 仅用 TypeScript",
+      "detail": "11 日移除实验性 Python 执行器，12 日移除剩余 Python PTC 支持。独立的 Python SDK 仍可驱动 Harness。（656533bde1）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/simplification/2026-11-12-typescript-only-ptc.md",
+          "line": 11,
+          "end_line": 17
+        },
+        {
+          "path": "python/README.md",
+          "line": 1,
+          "end_line": 5
+        }
+      ]
+    },
+    {
+      "id": "v023",
+      "at": "2026-11-22",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.2.3-alpha.1",
+      "detail": "0.2.3 共 4 个 alpha 标签。首个已提供子代理容量信息。Node.js 版本要求的调整稍后合入，从 alpha.2 开始可见。（d98f5d6851）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.2.2-rc.5/list-agents-capacity/guide.md",
+          "line": 3,
+          "end_line": 12
+        },
+        {
+          "path": "docs/upgrade-guide/v0.2.3-alpha.1/node-24-22-3/guide.md",
+          "line": 3,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "desktop_channels",
+      "at": "2026-11-25",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "桌面更新通道",
+      "detail": "11 月 25 日打包默认选 stable，发布目标可独立选择。12 月 2 日新增公开的 develop 通道。nightly 仍需单独解锁。（36770db9ce）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-11-25-desktop-channel-convergence-and-decoupled-publishing.md",
+          "line": 15,
+          "end_line": 19
+        },
+        {
+          "path": "docs/upgrade-guide/v0.2.3-alpha.3/desktop-three-channels/guide.md",
+          "line": 10,
+          "end_line": 14
+        }
+      ]
+    },
+    {
+      "id": "shared_texture",
+      "at": "2026-11-27",
+      "lane": "collab",
+      "kind": "change",
+      "title": "共享纹理与预览",
+      "detail": "桌面端加入共享纹理接口和帧传输。11 月 28 日增加实验性 Office 只读预览包，将渲染帧转交给 Electron。（5cff6056ba）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-10-15-desktop-shared-texture-api.md",
+          "line": 9,
+          "end_line": 15
+        },
+        {
+          "path": "packages/experimental/office-frame-forwarding-bundle/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "data_service",
+      "at": "2026-12-01",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "SessionData 服务",
+      "detail": "代理会话改由 SessionDataService 提供数据，统一访问会话头部、继承历史与事件日志。（0773d2ce6e）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-12-01-session-data-service.md",
+          "line": 18,
+          "end_line": 27
+        },
+        {
+          "path": "packages/core/session-data/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "im_bundle",
+      "at": "2026-12-02",
+      "lane": "collab",
+      "kind": "change",
+      "title": "飞书与 QQ 机器人",
+      "detail": "实验性 IM 包支持在运行时配置机器人。飞书、Lark 和 QQ 可通过机器人连接代理会话。（77cd986a32）",
+      "sources": [
+        {
+          "path": "packages/experimental/im-bundle/README.md",
+          "line": 2,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "session_data_env",
+      "at": "2026-12-07",
+      "lane": "data",
+      "kind": "change",
+      "title": "会话状态与工作区环境",
+      "detail": "SessionData 统一持有状态和日志，投影负责生成视图。同日工作区获得默认环境。9 日会话加入工作区时记录环境，工作区按标识关联。（98f53594c9）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/architecture/2026-12-07-session-state-ownership.md",
+          "line": 21,
+          "end_line": 27
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-12-07-session-environment-profiles.md",
+          "line": 13,
+          "end_line": 17
+        }
+      ],
+      "emphasis": true
+    },
+    {
+      "id": "v030_rc1",
+      "at": "2026-12-12",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.3.0-rc.1",
+      "detail": "11 日的 alpha.1 仍可安装实验性撤回插件，12 日的 rc.1 已移除该插件，保留已有会话。到 23 日共有 5 个候选标签。（bb6cdc3826）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.3.0-alpha.1/client-ui-rewind-removed/guide.md",
+          "line": 10,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "builtin_cua",
+      "at": "2026-12-13",
+      "lane": "capabilities",
+      "kind": "change",
+      "title": "桌面操作改为内置",
+      "detail": "Web 和桌面端将 Computer Use 从独立可选包迁到内置设置，默认关闭。已有启用配置可迁移，首个包含该变更的标签为 12 月 14 日的 0.3.0-rc.2。（51a46e1545）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.3.0-rc.1/cua-bundle-retired/guide.md",
+          "line": 10,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "v040alpha",
+      "at": "2026-12-23",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.4.0-alpha.1",
+      "detail": "0.4 系列的首个标签已包含工作区环境变更。定时任务和 Webhook 通过 workspaceId 选择工作区，多个工作区可以使用同一目录。（e018ed8b99）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.4.0-alpha.1/workspace-identity-by-id/guide.md",
+          "line": 2,
+          "end_line": 14
+        },
+        {
+          "path": ".agents/notes/implemented/architecture/2026-12-07-session-environment-profiles.md",
+          "line": 13,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "ts7_default",
+      "at": "2026-12-24",
+      "lane": "surfaces",
+      "kind": "change",
+      "title": "默认采用 TypeScript 7",
+      "detail": "仓库构建切换到 TypeScript 7 系列。CI 默认使用官方编译器，其他环境默认使用 tsrs，可显式切回 TypeScript 6。（b934114d53）",
+      "sources": [
+        {
+          "path": ".agents/notes/implemented/process/2026-12-24-typescript-7-by-default.md",
+          "line": 9,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "at": "2026-12-24",
+      "lane": "data",
+      "kind": "change",
+      "title": "独立全文检索",
+      "detail": "侧栏与实验性搜索工具转用独立的会话搜索服务，SQLite 维护全文索引。首个包含该服务的标签为 0.4.0-alpha.2。（670614313f）",
+      "sources": [
+        {
+          "path": "packages/session-search/session-search/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "packages/session-search/session-search-sqlite/README.md",
+          "line": 2,
+          "end_line": 12
+        },
+        {
+          "path": "docs/upgrade-guide/v0.4.0-alpha.2/session-search-service/guide.md",
+          "line": 12,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "agent_registry",
+      "at": "2026-12-24",
+      "lane": "kernel",
+      "kind": "change",
+      "title": "统一代理创建接口",
+      "detail": "21 日调整代理工厂与历史数据的传入方式。24 日移除 ctx.agentLoop.create()，插件通过 ctx.agents.create() 获取由调用上下文管理的句柄。（d26abda2e1）",
+      "sources": [
+        {
+          "path": "docs/upgrade-guide/v0.4.0-alpha.2/agent-loop-create/guide.md",
+          "line": 10,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "v040_rc1",
+      "at": "2026-12-26",
+      "lane": "releases",
+      "kind": "default",
+      "title": "0.4.0-rc.1",
+      "detail": "12 月 23 日进入 0.4.0-alpha.1，26 日依次记录 alpha.2、alpha.3 和 rc.1。此时代理创建接口已迁移，LLM 类型映射声明移至 /types，当前会话仍写 V4。（a27af8b272）",
+      "sources": [
+        {
+          "path": "package.json",
+          "line": 1,
+          "end_line": 9
+        },
+        {
+          "path": "docs/upgrade-guide/v0.4.0-alpha.3/llm-type-map-declarations/guide.md",
+          "line": 10,
+          "end_line": 14
+        },
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 93,
+          "end_line": 93
+        }
+      ],
+      "emphasis": true
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "如何读日期",
+      "items": [
+        "32,926 次提交含合并记录。点击节点可查主提交和源码。版本日期按源码提交时间计算。",
+        "6 月 579 · 7 月 8,085 · 8 月 6,400 · 9 月 6,071 · 10 月 4,715 · 11 月 4,516 · 12 月 2,560。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "标签与发布记录",
+      "items": [
+        "本地有 56 个标签，仓库另存 10 条更早的归档。66 条均为 alpha 或 rc，未据此推断正式发布。",
+        "首条归档为 8 月 11 日。8 月 17 日的 0.1.0-rc.7 才有明确的发布时间。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "会话格式如何演进",
+      "items": [
+        "旧文件保留，格式按 V0 → V1 → V2 → V3 → V4 逐代转换。V1 仅见于过渡提交。",
+        "9 月 22 日的 0.1.7-alpha.1 已写 V4。项目选用 9 月 29 日的 0.2.0-rc.2 作为 V4 发布凭据。"
+      ]
+    }
+  ]
+}

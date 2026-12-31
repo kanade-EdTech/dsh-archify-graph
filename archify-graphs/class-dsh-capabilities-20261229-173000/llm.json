@@ -1,0 +1,512 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "模型适配器与单次流式请求",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-capabilities-20261229-173000/dsh-class-llm.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "适配器选择",
+        "focus": [
+          "llm_runtime",
+          "llm_adapter",
+          "deepseek_adapter",
+          "piai_adapter",
+          "prepared_adapter_call"
+        ],
+        "note": "运行时按供应商查找适配器，适配器封装本次生成所需的连接或快照。"
+      },
+      {
+        "id": "focus_2",
+        "label": "一次请求",
+        "focus": [
+          "react_loop_agent",
+          "llm_runtime",
+          "prepared_llm_call",
+          "prepared_adapter_call"
+        ],
+        "note": "调用入口绑定解析后的配置与注册信息，流式请求经过 llm/stream。"
+      }
+    ],
+    "parentHref": "dsh-class-capabilities.html"
+  },
+  "types": [
+    {
+      "id": "react_loop_agent",
+      "label": "ReactLoopAgent",
+      "kind": "class",
+      "sublabel": "回合与步骤的默认实现",
+      "methods": [
+        {
+          "name": "prepareRequest",
+          "visibility": "private",
+          "parameters": "turn: number, step: number, selection: Readonly<ModelSelection>, signal: AbortSignal",
+          "returns": "Promise<{ config: LlmCallConfig; preparedCall?: PreparedLlmCall }>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 617,
+          "end_line": 622
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime",
+      "label": "LlmRuntime",
+      "kind": "class",
+      "sublabel": "ctx.llm · 选择适配器与分派请求",
+      "methods": [
+        {
+          "name": "registerAdapter",
+          "visibility": "public",
+          "parameters": "providers: string[], adapter: LlmAdapter",
+          "returns": "AdapterRegistrationHandle"
+        },
+        {
+          "name": "listProviders",
+          "visibility": "public",
+          "returns": "LlmProviderInfo[]"
+        },
+        {
+          "name": "listModels",
+          "visibility": "public",
+          "parameters": "provider: string",
+          "returns": "Promise<LlmModelInfo[]>"
+        },
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "config: LlmCallConfig, signal?: AbortSignal, configure?: ConfigureCall",
+          "returns": "Promise<PreparedLlmCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 344,
+          "end_line": 473
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 708,
+          "end_line": 708
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 1184
+        }
+      ]
+    },
+    {
+      "id": "llm_adapter",
+      "label": "LlmAdapter",
+      "kind": "abstract",
+      "sublabel": "模型供应商适配基类",
+      "methods": [
+        {
+          "name": "providerInfo",
+          "visibility": "public",
+          "parameters": "provider: string",
+          "returns": "LlmProviderInfo"
+        },
+        {
+          "name": "listModels",
+          "visibility": "public",
+          "parameters": "_provider: string",
+          "returns": "Promise<readonly LlmModelInfo[]>"
+        },
+        {
+          "name": "resolveModel",
+          "visibility": "public",
+          "parameters": "provider: string, model: string, _signal?: AbortSignal",
+          "returns": "Promise<LlmResolvedModelInfo>"
+        },
+        {
+          "name": "imageRequestTarget",
+          "visibility": "public",
+          "parameters": "_provider: string, _model: string, image: ImageAttachmentRef",
+          "returns": "ImageRequestTarget"
+        },
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "provider: string, model: string, signal?: AbortSignal",
+          "returns": "Promise<PreparedAdapterCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 198,
+          "end_line": 280
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 292,
+          "end_line": 292
+        }
+      ]
+    },
+    {
+      "id": "deepseek_adapter",
+      "label": "DeepSeekAdapter",
+      "kind": "class",
+      "sublabel": "DeepSeek 直连适配器",
+      "detail": "准备时取得连接，返回的流函数继续使用该连接。",
+      "methods": [
+        {
+          "name": "imageRequestTarget",
+          "visibility": "public",
+          "parameters": "_provider: string, model: string, image: ImageAttachmentRef",
+          "returns": "ImageRequestTarget"
+        },
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "provider: string, model: string, signal?: AbortSignal",
+          "returns": "Promise<PreparedAdapterCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions<string>",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 28,
+          "end_line": 64
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-pricing.ts",
+          "line": 53,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "piai_adapter",
+      "label": "PiAiAdapter",
+      "kind": "class",
+      "sublabel": "通过 pi-ai 调用模型",
+      "detail": "准备时保存供应商配置快照，返回的流函数复用该快照。",
+      "methods": [
+        {
+          "name": "imageRequestPricing",
+          "visibility": "public",
+          "parameters": "provider: string, model: string",
+          "returns": "LlmImageRequestPricing | undefined"
+        },
+        {
+          "name": "imageRequestTarget",
+          "visibility": "public",
+          "parameters": "provider: string, model: string, image: ImageAttachmentRef",
+          "returns": "ImageRequestTarget"
+        },
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "provider: string, model: string, _signal?: AbortSignal",
+          "returns": "Promise<PreparedAdapterCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 267,
+          "end_line": 297
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 407,
+          "end_line": 417
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/context.ts",
+          "line": 281,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "prepared_llm_call",
+      "label": "PreparedLlmCall",
+      "kind": "interface",
+      "sublabel": "绑定配置的单次调用",
+      "attributes": [
+        {
+          "name": "config",
+          "visibility": "public",
+          "type": "LlmCallConfig"
+        },
+        {
+          "name": "retryPolicy",
+          "visibility": "public",
+          "type": "ResolvedRetryPolicy"
+        },
+        {
+          "name": "inputModalities?",
+          "visibility": "public",
+          "type": "readonly ModelModality[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 159,
+          "end_line": 181
+        }
+      ]
+    },
+    {
+      "id": "prepared_adapter_call",
+      "label": "PreparedAdapterCall",
+      "kind": "interface",
+      "sublabel": "适配器准备的模型与流入口",
+      "attributes": [
+        {
+          "name": "model",
+          "visibility": "public",
+          "type": "LlmResolvedModelInfo"
+        }
+      ],
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 185,
+          "end_line": 189
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "deepseek_adapter__llm_adapter",
+      "from": "deepseek_adapter",
+      "to": "llm_adapter",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 28,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "piai_adapter__llm_adapter",
+      "from": "piai_adapter",
+      "to": "llm_adapter",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 267,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime__llm_adapter",
+      "from": "llm_runtime",
+      "to": "llm_adapter",
+      "kind": "dependency",
+      "label": "按供应商选择适配器",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 391,
+          "end_line": 406
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 969,
+          "end_line": 973
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1023,
+          "end_line": 1030
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__llm_runtime",
+      "from": "react_loop_agent",
+      "to": "llm_runtime",
+      "kind": "dependency",
+      "label": "准备或回退到流入口",
+      "detail": "仅准备阶段的 NO_ADAPTER 允许保留请求配置走运行时流入口。其他准备错误直接向上传播。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 479
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__prepared_llm_call",
+      "from": "react_loop_agent",
+      "to": "prepared_llm_call",
+      "kind": "dependency",
+      "label": "准备成功才使用",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 479
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime__prepared_llm_call",
+      "from": "llm_runtime",
+      "to": "prepared_llm_call",
+      "kind": "dependency",
+      "label": "生成单次调用",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 974
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 992,
+          "end_line": 1020
+        }
+      ]
+    },
+    {
+      "id": "llm_adapter__prepared_adapter_call",
+      "from": "llm_adapter",
+      "to": "prepared_adapter_call",
+      "kind": "dependency",
+      "label": "解析模型并封装流",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 280,
+          "end_line": 285
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 56,
+          "end_line": 60
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 407,
+          "end_line": 413
+        }
+      ]
+    },
+    {
+      "id": "prepared_llm_call__prepared_adapter_call",
+      "from": "prepared_llm_call",
+      "to": "prepared_adapter_call",
+      "kind": "dependency",
+      "label": "经中间件分派",
+      "detail": "中间件可接管请求。继续委托时才会进入适配器分派。",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1002,
+          "end_line": 1019
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1190,
+          "end_line": 1198
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1083,
+          "end_line": 1107
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "调用不可复用",
+      "items": [
+        "已经分派过的调用或与准备配置不符的请求会抛出 INVALID_PREPARED_CALL。重试要重新准备。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "缺少适配器",
+      "items": [
+        "准备阶段只有 NO_ADAPTER 允许驱动改用运行时流入口，给中间件处理机会。"
+      ]
+    }
+  ]
+}

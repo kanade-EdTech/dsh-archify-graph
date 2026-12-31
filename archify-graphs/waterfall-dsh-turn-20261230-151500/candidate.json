@@ -1,0 +1,1141 @@
+{
+  "schema_version": 1,
+  "diagram_type": "waterfall",
+  "meta": {
+    "title": "DeepSeek Harness · 回合中的溢出恢复与工具调用",
+    "locale": "zh-CN",
+    "output": ".archify/waterfall-dsh-turn-20261230-151500/dsh-turn-waterfall.html",
+    "parentHref": "index.html",
+    "evidence": "illustrative",
+    "unit": "ms",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "start",
+        "label": "什么时候开步",
+        "focus": [
+          "turn",
+          "s1_pre",
+          "s1_claim",
+          "s1_prompt",
+          "s1_pre_hook",
+          "step1"
+        ],
+        "note": "先记录回合，再认领输入。首步拒绝或输入为空时直接结束回合，不写 step/start。"
+      },
+      {
+        "id": "overflow_recovery",
+        "label": "溢出后为何能重试",
+        "focus": [
+          "s1_attempt1",
+          "s1_a1_stream",
+          "s1_a1_log",
+          "s1_recover",
+          "recover_range",
+          "recover_summary",
+          "recover_commit",
+          "s1_attempt2",
+          "s1_a2_rebuild",
+          "s1_a2_request"
+        ],
+        "note": "失败尝试先入日志。此例摘要检查点替换了历史，允许在同一步重试。"
+      },
+      {
+        "id": "tool_scheduling",
+        "label": "为什么先返回却后提交",
+        "focus": [
+          "s1_tools",
+          "s1_tool_par",
+          "s1_t1",
+          "t1_commit",
+          "s1_t2",
+          "t2_wait",
+          "t2_commit",
+          "s1_tool_bar",
+          "s1_t3_approve",
+          "s1_t3_exec",
+          "t3_commit"
+        ],
+        "note": "工具 2 先完成，按模型顺序等工具 1 提交。两个结果都提交后，工具 3 才独占执行。"
+      },
+      {
+        "id": "step_continuation",
+        "label": "为什么还要再请求一次",
+        "focus": [
+          "s1_end",
+          "s2_prep",
+          "step2",
+          "s2_request",
+          "s2_stream",
+          "s2_end",
+          "turn_close"
+        ],
+        "note": "工具批次未结束回合时，步骤返回 null。即使 next-step 为空，也要发出后续请求。"
+      },
+      {
+        "id": "settle",
+        "label": "实时流与会话记录",
+        "focus": [
+          "s1_a1_log",
+          "s1_a2_finish",
+          "t3_commit",
+          "s2_end",
+          "turn_close"
+        ],
+        "note": "失败尝试只记入日志。保留的助手消息和工具结果进入后续模型可见的历史。"
+      }
+    ]
+  },
+  "spans": [
+    {
+      "id": "turn",
+      "name": "一次回合 · 溢出后恢复并完成",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 6000,
+      "detail": "本例从已有可压缩历史的会话开始。驱动先写 turn/start，再提议第一步。两步共发起三次主请求，另有一次摘要调用。最后写 turn/end，原因是 completed。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 379,
+          "end_line": 425
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 355,
+          "end_line": 371
+        }
+      ]
+    },
+    {
+      "id": "s1_pre",
+      "parent": "turn",
+      "name": "首步准入 · 先写 turn/start",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 260,
+      "detail": "首步准入在 step/start 之前。agent/pre-step 可接受、改写或拒绝输入。拒绝时以 blocked 结束，首步获准但消息为空时以 completed 结束，两者均不开步。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "s1_claim",
+      "parent": "s1_pre",
+      "name": "认领输入并固定模型与工具",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 30,
+      "detail": "先取出全部 next-step 输入，再取至多一条 next-turn 输入。随后读取模型选择并捕获 ToolStep，保存本步声明的工具定义。没有模型选择时抛错。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 195,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 302
+        },
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 22,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "s1_prompt",
+      "parent": "s1_pre",
+      "name": "组装系统提示和工具声明",
+      "service": "SystemPrompt",
+      "start": 30,
+      "duration": 110,
+      "detail": "合并全局与当前作用域的提示，整理工具声明和运行时上下文。system-prompt/assemble 可转换提示内容，系统段按顺序排列。装配结果留给本步各次请求使用。",
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 727,
+          "end_line": 751
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 799,
+          "end_line": 866
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "s1_pre_hook",
+      "parent": "s1_pre",
+      "name": "agent/pre-step 放行",
+      "service": "AgentLoop",
+      "start": 140,
+      "duration": 120,
+      "detail": "本例自动压缩已启用，步前压力检查未触发压缩。普通压力检查出错可记录警告并继续，切换模型时压缩失败会阻止开步。默认处理会投影运行时上下文。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 164,
+          "end_line": 169
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 192,
+          "end_line": 229
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "step1",
+      "parent": "turn",
+      "name": "第 1 步 · 两次尝试与工具批次",
+      "service": "AgentLoop",
+      "start": 260,
+      "duration": 4090,
+      "detail": "写 step/start 后跟踪尚未收到结果的工具调用。本步内的重试共用同一个步骤编号。若步骤抛错，驱动先尝试补齐缺失的工具结果，再停止监听并写 step/end。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 381
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 428,
+          "end_line": 447
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 566
+        }
+      ]
+    },
+    {
+      "id": "s1_attempt1",
+      "parent": "step1",
+      "name": "请求 1 · 上下文窗口溢出",
+      "service": "LlmRuntime",
+      "start": 260,
+      "duration": 640,
+      "status": "error",
+      "detail": "首次请求在绑定适配器后提交获准输入。模型报告 CONTEXT_WINDOW_EXCEEDED。红色表示这次请求失败，回合仍可通过 agent/request-finish 恢复。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 477,
+          "end_line": 510
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 241,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "s1_a1_prep",
+      "parent": "s1_attempt1",
+      "name": "agent/request → prepareCall",
+      "service": "LlmRuntime",
+      "start": 260,
+      "duration": 110,
+      "detail": "监听器可调整输出参数，不能改动本步选定的提供方、模型或推理强度。prepareCall 解析默认值并绑定一次性调用。NO_ADAPTER 时仍可由运行时中间件接管。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 625,
+          "end_line": 656
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 1019
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 478,
+          "end_line": 481
+        }
+      ]
+    },
+    {
+      "id": "s1_a1_admit",
+      "parent": "s1_attempt1",
+      "name": "提交输入，按需记录请求并冻结",
+      "service": "AgentLoop",
+      "start": 370,
+      "duration": 60,
+      "detail": "刷新上下文，按需写 system/message，提交本步获准的 user/message。首次、请求头变化或新系列才写 request/header。请求上下文有变化才写 request/context。最后派生并冻结消息与请求。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 438,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 668,
+          "end_line": 711
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 713,
+          "end_line": 747
+        }
+      ]
+    },
+    {
+      "id": "s1_a1_stream",
+      "parent": "s1_attempt1",
+      "name": "llm/stream 返回溢出错误",
+      "service": "LlmRuntime",
+      "start": 430,
+      "duration": 430,
+      "status": "error",
+      "detail": "本例调用已绑定的流。llm/stream 的默认处理将请求交给适配器。循环发布实时 start 和 chunk 帧，收到了带溢出错误的 finish。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 490
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1188,
+          "end_line": 1209
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 245,
+          "end_line": 250
+        }
+      ]
+    },
+    {
+      "id": "s1_a1_log",
+      "parent": "s1_attempt1",
+      "name": "写 assistant/attempt → end",
+      "service": "AgentLoop",
+      "start": 860,
+      "duration": 40,
+      "detail": "先将紧凑流写入 assistant/attempt，再发带事件序号的 committed 结束帧。失败尝试不追加到模型历史，随后才进入 agent/request-finish。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 510
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 110
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        }
+      ]
+    },
+    {
+      "id": "s1_recover",
+      "parent": "step1",
+      "name": "溢出恢复 · 替换历史后重试",
+      "service": "Compaction",
+      "start": 900,
+      "duration": 550,
+      "emphasis": true,
+      "detail": "自动压缩插件在 agent/request-finish 中检查目标模型、取消信号和重试预算。上下文溢出只有在 replaceGeneration 增加且未取消时才由该插件重试。默认额度为一次，可按目标覆盖。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 241,
+          "end_line": 299
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/config.ts",
+          "line": 159,
+          "end_line": 169
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/config.ts",
+          "line": 195,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "recover_range",
+      "parent": "s1_recover",
+      "name": "可选裁剪与压缩范围选择",
+      "service": "Compaction",
+      "start": 900,
+      "duration": 90,
+      "detail": "若已安装工具结果裁剪插件，先裁剪旧结果。重新计量后选取可压缩区间，溢出恢复跳过普通压力阈值。没有合适区间时跳过摘要，单靠裁剪完成的替换也可允许重试。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 355,
+          "end_line": 371
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 258,
+          "end_line": 286
+        }
+      ]
+    },
+    {
+      "id": "recover_summary",
+      "parent": "s1_recover",
+      "name": "compaction/start → 摘要请求",
+      "service": "Compaction",
+      "start": 990,
+      "duration": 380,
+      "detail": "本例有可压缩区间。写入 compaction/start 后，默认摘要器通过 ctx.llm.stream 发出用途为 compaction 的辅助请求。该请求属于本次恢复，不增加主循环的步骤数。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 288,
+          "end_line": 315
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 599,
+          "end_line": 615
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "line": 225,
+          "end_line": 243
+        }
+      ]
+    },
+    {
+      "id": "recover_commit",
+      "parent": "s1_recover",
+      "name": "写摘要与检查点 → retry",
+      "service": "Compaction",
+      "start": 1370,
+      "duration": 80,
+      "detail": "确认历史仍有效后写 compaction/summary，再用检查点 user/message 替换选中区间并写 compaction/end。替换同时增加 replaceGeneration 和 contentGeneration。前者决定本次溢出能否重试。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 310,
+          "end_line": 317
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 746,
+          "end_line": 769
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 247,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "id": "s1_attempt2",
+      "parent": "step1",
+      "name": "请求 2 · 同一步重试成功",
+      "service": "LlmRuntime",
+      "start": 1450,
+      "duration": 1400,
+      "emphasis": true,
+      "detail": "驱动在重发前检查取消信号并等待可选的 beforeResend。保留已选模型、工具快照和提示装配结果，重新经过 agent/request 和 prepareCall，不再运行 preStep。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 428,
+          "end_line": 447
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 567
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 616,
+          "end_line": 656
+        }
+      ]
+    },
+    {
+      "id": "s1_a2_rebuild",
+      "parent": "s1_attempt2",
+      "name": "刷新上下文并重建系统提示",
+      "service": "SystemPrompt",
+      "start": 1450,
+      "duration": 100,
+      "detail": "本例 compaction/summary 将 needsRebuild 置为真。systemUpdates(true) 清空残留的非空系统追加项，最后重设系统头。若无需重建，重试不会再次写系统消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 449
+        },
+        {
+          "path": "packages/core/system-prompt/src/projection.ts",
+          "line": 36,
+          "end_line": 62
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 869,
+          "end_line": 896
+        }
+      ]
+    },
+    {
+      "id": "s1_a2_request",
+      "parent": "s1_attempt2",
+      "name": "按需更新消息与请求系列",
+      "service": "AgentLoop",
+      "start": 1550,
+      "duration": 50,
+      "detail": "已接收的用户批次只提交一次。每次尝试都会刷新运行时上下文，必要时另写 user/message。历史替换改变 contentGeneration，本例请求头内容不变，记录 reason 为 series。若头也变化则记录 change 和 startsSeries。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/runtime-context.ts",
+          "line": 57,
+          "end_line": 80
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 669,
+          "end_line": 695
+        }
+      ]
+    },
+    {
+      "id": "s1_a2_stream",
+      "parent": "s1_attempt2",
+      "name": "接收包含三个工具调用的流",
+      "service": "LlmRuntime",
+      "start": 1600,
+      "duration": 1190,
+      "detail": "用替换后的历史派生请求。实时帧携带本次尝试的标识，块按到达顺序编号。模型在这次响应中提出三个工具调用，流结束前不执行工具。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 490
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 46,
+          "end_line": 72
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "s1_a2_finish",
+      "parent": "s1_attempt2",
+      "name": "保留响应 → assistant/message",
+      "service": "AgentLoop",
+      "start": 2790,
+      "duration": 60,
+      "detail": "本次 agent/request-finish 未要求重试。驱动写入含工具调用和紧凑流的 assistant/message，再发布 committed 结束帧。若保留的是 max-tokens 结果，步骤会跳过工具批次。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 496,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 597
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "s1_tools",
+      "parent": "step1",
+      "name": "工具批次 · 两个并发，一个独占",
+      "service": "Tools",
+      "start": 2850,
+      "duration": 1470,
+      "detail": "驱动将三个调用和本步 ToolStep 交给 ctx.tools.execute。注册表按当前根和快照中的定义身份解析工具。调度器逐组启动，完成一组后重新判断下一个调用的执行模式。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 590,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 573
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "s1_tool_par",
+      "parent": "s1_tools",
+      "name": "并发池 · 仅显式安全的调用",
+      "service": "Tools",
+      "start": 2850,
+      "duration": 750,
+      "detail": "仅当 isConcurrencySafe(args) 严格返回 true 时才可并发。检查缺失、返回其他值或抛错时采用独占模式。maxParallelToolCalls 默认值为 10，设为 1 时串行运行。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 170,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 147,
+          "end_line": 163
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 18,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "s1_t1",
+      "parent": "s1_tool_par",
+      "name": "工具 1 · 检索，先提交",
+      "service": "Tools",
+      "start": 2850,
+      "duration": 520,
+      "detail": "先记录 tool/call，再按模型顺序等待 prepare。放行后启动 dispatch，调度器可继续准备工具 2。本例工具 1 较晚返回，但它在模型给出的顺序中排在首位。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 208
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 345
+        }
+      ]
+    },
+    {
+      "id": "t1_body",
+      "parent": "s1_t1",
+      "name": "预检 1 → 执行检索",
+      "service": "Tools",
+      "start": 2850,
+      "duration": 460,
+      "detail": "本例前 50 ms 用于记录调用和预检。预检放行后，tools/execute 默认执行工具。第 2 个调用的预检可与第 1 个调用的执行重叠。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 201
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 435
+        }
+      ]
+    },
+    {
+      "id": "t1_commit",
+      "parent": "s1_t1",
+      "name": "后处理并写结果 1",
+      "service": "Tools",
+      "start": 3310,
+      "duration": 60,
+      "detail": "commitReady 从第一个尚未提交的位置开始。工具 1 就绪后执行 complete 并写 tool/result，记录对应的 tool/call 序号。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 458,
+          "end_line": 494
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        }
+      ]
+    },
+    {
+      "id": "s1_t2",
+      "parent": "s1_tool_par",
+      "name": "工具 2 · 读取，先返回后提交",
+      "service": "Tools",
+      "start": 2900,
+      "duration": 700,
+      "detail": "工具 2 的准备在工具 1 分派后开始。它先完成执行，结果暂存在对应位置，必须等工具 1 提交后才能进入有序后处理。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 212
+        }
+      ]
+    },
+    {
+      "id": "t2_body",
+      "parent": "s1_t2",
+      "name": "预检 2 → 执行读取",
+      "service": "Tools",
+      "start": 2900,
+      "duration": 280,
+      "detail": "预检按调用顺序进行，工具主体可以重叠。本例读取先完成，调度器记录结果并继续处理其余在途调用。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 212
+        }
+      ]
+    },
+    {
+      "id": "t2_wait",
+      "parent": "s1_t2",
+      "name": "结果 2 等待结果 1",
+      "service": "Tools",
+      "start": 3180,
+      "duration": 190,
+      "detail": "即使第二个位置已有结果，commitReady 也不能跳过尚未就绪的第一个位置。这段示意时间包含工具 1 的剩余执行和结果提交。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 202,
+          "end_line": 212
+        }
+      ]
+    },
+    {
+      "id": "t2_commit",
+      "parent": "s1_t2",
+      "name": "后处理并写结果 2",
+      "service": "Tools",
+      "start": 3370,
+      "duration": 230,
+      "detail": "接着提交工具 2 的结果。工具结果作为 tool/result 进入会话历史，可选的 additionalContexts 另行收集，等批次返回后才排入 next-step。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "s1_tool_bar",
+      "parent": "s1_tools",
+      "name": "工具 3 · 并发池排空后独占",
+      "service": "Tools",
+      "start": 3600,
+      "duration": 720,
+      "detail": "fillPool 发现后续调用不能并发时停止补位。前组所有在途调用结束并按序提交后，批次才为本例的独占写入单独开组。独占本身不触发审批。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 69,
+          "end_line": 86
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 228
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 313,
+          "end_line": 329
+        }
+      ]
+    },
+    {
+      "id": "s1_t3_approve",
+      "parent": "s1_tool_bar",
+      "name": "预检要求审批 → 放行后查守卫",
+      "service": "Tools",
+      "start": 3600,
+      "duration": 320,
+      "detail": "本例 tools/pre-execute 返回 ask，审批通道返回 allowed-once，随后 checkGuards 放行。审批不可用、被拒或守卫拒绝时不会执行工具主体，调用会产生错误结果。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 159
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 345
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 596
+        }
+      ]
+    },
+    {
+      "id": "s1_t3_exec",
+      "parent": "s1_tool_bar",
+      "name": "tools/execute 执行写入",
+      "service": "Tools",
+      "start": 3920,
+      "duration": 300,
+      "detail": "调用经过 tools/execute，本例委托给工具主体。主体返回后仍需通过结果处理，实际写入会话的内容以最终处理结果为准。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 448
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 476,
+          "end_line": 494
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 143
+        }
+      ]
+    },
+    {
+      "id": "t3_commit",
+      "parent": "s1_tool_bar",
+      "name": "tools/result → tool/result",
+      "service": "Tools",
+      "start": 4220,
+      "duration": 100,
+      "detail": "按需投影内容，经过 tools/post-execute 和可选的 finalizeContent，再发出 tools/result 通知。调度器取得最终结果后才追加单数形式的 tool/result 事件。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 476,
+          "end_line": 541
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 143
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        }
+      ]
+    },
+    {
+      "id": "s1_end",
+      "parent": "step1",
+      "name": "回填上下文，写 step/end",
+      "service": "AgentLoop",
+      "start": 4320,
+      "duration": 30,
+      "detail": "若有 additionalContexts，依次排入 next-step。本例没有工具要求结束回合，concluded 为 false，step() 返回 null。即使没有额外输入，仍要继续请求模型处理工具结果。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 590,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 389
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 277,
+          "end_line": 279
+        }
+      ]
+    },
+    {
+      "id": "s2_prep",
+      "parent": "turn",
+      "name": "续步准入 · 只取 next-step",
+      "service": "AgentLoop",
+      "start": 4350,
+      "duration": 130,
+      "detail": "本次不取 next-turn 提示。重新读取模型选择、捕获工具并装配提示，经过 agent/pre-step。本例上一步仍需模型响应，因此允许以空输入开步。工具结果已在会话历史中。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 195,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 337,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "id": "step2",
+      "parent": "turn",
+      "name": "第 2 步 · 根据工具结果答复",
+      "service": "AgentLoop",
+      "start": 4480,
+      "duration": 1400,
+      "detail": "通过准入后才写新的 step/start。本例工具结果没有被替换，模型据此生成最终回答。未收到新的工具调用，步骤返回 completed，随后写 step/end。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        }
+      ]
+    },
+    {
+      "id": "s2_request",
+      "parent": "step2",
+      "name": "再次准备请求，派生工具历史",
+      "service": "AgentLoop",
+      "start": 4480,
+      "duration": 80,
+      "detail": "重新运行请求钩子并绑定适配器。deriveMessages 从当前会话可见节点派生消息，包含三个工具结果。驱动冻结消息并附上 toolHistory 和实时取消信号。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 728,
+          "end_line": 747
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        }
+      ]
+    },
+    {
+      "id": "s2_stream",
+      "parent": "step2",
+      "name": "请求 3 · 流式返回最终文本",
+      "service": "LlmRuntime",
+      "start": 4560,
+      "duration": 1250,
+      "detail": "模型返回文本，没有新的工具调用。本次 agent/request-finish 未要求重试。每次尝试有独立的实时帧序列，结束帧要等会话记录提交。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 49,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "s2_end",
+      "parent": "step2",
+      "name": "写 assistant/message 与 step/end",
+      "service": "AgentLoop",
+      "start": 5810,
+      "duration": 70,
+      "detail": "先提交助手消息并发布结束帧。没有工具调用时返回 completed。若此前已有步骤达到 max-tokens，后续步骤的 completed 不覆盖这一回合原因。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 382
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "turn_close",
+      "parent": "turn",
+      "name": "停步复查 → turn/end · completed",
+      "service": "AgentLoop",
+      "start": 5880,
+      "duration": 120,
+      "emphasis": true,
+      "detail": "有结束原因且 next-step 为空时，串行触发 agent/turn-stopping。监听器可补充输入，驱动会再次查队列。本例没有追加输入，写 turn/end 后也没有待办，驱动才回到 idle。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 182,
+          "end_line": 186
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "怎样读这 6 秒",
+      "items": [
+        "本图按源码构造示例。横轴表示经过的时间，父项已包含子项，并发区间只计一次。",
+        "从 turn/start 计到 turn/end。会话提交表示追加事件，磁盘写入和界面刷新耗时未单独计量。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "溢出与输出截断",
+      "items": [
+        "本例有可压缩的旧历史。溢出恢复需要实际替换历史，仅裁剪就可能满足条件。未获任何重试决策的错误会结束回合。",
+        "若运行时调低输出上限后触发截断，在预算内且有可压缩区间时，插件可先决定重发，再尝试压缩。此分支不要求压缩成功。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "回合结束和驱动空闲",
+      "items": [
+        "有结束原因时，停步监听器仍可加入 next-step 输入，促使同一回合继续。",
+        "正常写完 turn/end 后若还有待处理输入，驱动可直接开启下一回合。点击任一行可查看条件和源码。"
+      ]
+    }
+  ]
+}

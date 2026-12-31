@@ -1,0 +1,238 @@
+{
+  "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc",
+  "summary": {
+    "diagrams": 15,
+    "nodes": 180,
+    "flows": 225,
+    "references": 865,
+    "links": 46,
+    "captures": 60,
+    "distinctReferences": 622,
+    "sourceFiles": 75,
+    "reachable": 15
+  },
+  "rows": [
+    {
+      "title": "DeepSeek Harness 数据流总览",
+      "file": "candidate.json",
+      "html": "dsh-dataflow.html",
+      "nodes": 15,
+      "flows": 23,
+      "references": 93,
+      "review": "review-04/dsh-dataflow.finalize-summary.json",
+      "visual": "visual-04/dsh-dataflow.visual-check.html",
+      "links": [
+        "entry.html",
+        "request.html",
+        "inbox.html",
+        "inbox.html",
+        "request.html",
+        "history.html",
+        "attempt.html",
+        "tools.html",
+        "follow.html",
+        "storage.html",
+        "transport.html",
+        "spill.html",
+        "follow.html",
+        "recovery.html",
+        "results.html"
+      ]
+    },
+    {
+      "title": "用户输入如何进入 Agent",
+      "file": "entry.json",
+      "html": "entry.html",
+      "nodes": 14,
+      "flows": 13,
+      "references": 58,
+      "review": "review-02/entry.finalize-summary.json",
+      "visual": "visual-02/entry.visual-check.html",
+      "links": []
+    },
+    {
+      "title": "输入队列与步前决策",
+      "file": "inbox.json",
+      "html": "inbox.html",
+      "nodes": 10,
+      "flows": 11,
+      "references": 39,
+      "review": "review-02/inbox.finalize-summary.json",
+      "visual": "visual-02/inbox.visual-check.html",
+      "links": [
+        "entry.html",
+        "request.html",
+        "request.html"
+      ]
+    },
+    {
+      "title": "每次请求如何从会话生成",
+      "file": "request.json",
+      "html": "request.html",
+      "nodes": 12,
+      "flows": 17,
+      "references": 49,
+      "review": "review-02/request.finalize-summary.json",
+      "visual": "visual-02/request.visual-check.html",
+      "links": [
+        "inbox.html",
+        "history.html",
+        "history.html",
+        "attempt.html"
+      ]
+    },
+    {
+      "title": "从事件日志到模型可见历史",
+      "file": "history.json",
+      "html": "history.html",
+      "nodes": 12,
+      "flows": 15,
+      "references": 52,
+      "review": "review-02/history.finalize-summary.json",
+      "visual": "visual-02/history.visual-check.html",
+      "links": [
+        "storage.html",
+        "request.html"
+      ]
+    },
+    {
+      "title": "流式回复、取消与重试",
+      "file": "attempt.json",
+      "html": "attempt.html",
+      "nodes": 11,
+      "flows": 14,
+      "references": 50,
+      "review": "review-02/attempt.finalize-summary.json",
+      "visual": "visual-02/attempt.visual-check.html",
+      "links": [
+        "request.html",
+        "transport.html",
+        "follow.html",
+        "tools.html",
+        "request.html"
+      ]
+    },
+    {
+      "title": "DeepSeek 请求与响应数据流",
+      "file": "transport.json",
+      "html": "transport.html",
+      "nodes": 13,
+      "flows": 17,
+      "references": 60,
+      "review": "review-02/transport.finalize-summary.json",
+      "visual": "visual-02/transport.visual-check.html",
+      "links": [
+        "request.html",
+        "upload.html",
+        "attempt.html",
+        "attempt.html"
+      ]
+    },
+    {
+      "title": "可选会话日志如何随请求发送",
+      "file": "upload.json",
+      "html": "upload.html",
+      "nodes": 12,
+      "flows": 15,
+      "references": 49,
+      "review": "review-02/upload.finalize-summary.json",
+      "visual": "visual-02/upload.visual-check.html",
+      "links": [
+        "transport.html"
+      ]
+    },
+    {
+      "title": "工具调用、审批与结果补齐",
+      "file": "tools.json",
+      "html": "tools.html",
+      "nodes": 11,
+      "flows": 17,
+      "references": 58,
+      "review": "review-03/tools.finalize-summary.json",
+      "visual": "visual-03/tools.visual-check.html",
+      "links": [
+        "delegation.html",
+        "spill.html"
+      ]
+    },
+    {
+      "title": "工具结果的溢出、回退与回读",
+      "file": "spill.json",
+      "html": "spill.html",
+      "nodes": 12,
+      "flows": 15,
+      "references": 59,
+      "review": "review-02/spill.finalize-summary.json",
+      "visual": "visual-02/spill.visual-check.html",
+      "links": [
+        "tools.html"
+      ]
+    },
+    {
+      "title": "子代理从接收任务到回传结果",
+      "file": "delegation.json",
+      "html": "delegation.html",
+      "nodes": 12,
+      "flows": 14,
+      "references": 55,
+      "review": "review-03/delegation.finalize-summary.json",
+      "visual": "visual-03/delegation.visual-check.html",
+      "links": [
+        "tools.html",
+        "history.html",
+        "recovery.html",
+        "tools.html",
+        "inbox.html",
+        "results.html"
+      ]
+    },
+    {
+      "title": "Session 事件怎样写入磁盘",
+      "file": "storage.json",
+      "html": "storage.html",
+      "nodes": 11,
+      "flows": 13,
+      "references": 59,
+      "review": "review-02/storage.finalize-summary.json",
+      "visual": "visual-02/storage.visual-check.html",
+      "links": []
+    },
+    {
+      "title": "Session 打开、恢复与派生",
+      "file": "recovery.json",
+      "html": "recovery.html",
+      "nodes": 10,
+      "flows": 14,
+      "references": 58,
+      "review": "review-02/recovery.finalize-summary.json",
+      "visual": "visual-02/recovery.visual-check.html",
+      "links": []
+    },
+    {
+      "title": "Web 与桌面端如何重建会话",
+      "file": "follow.json",
+      "html": "follow.html",
+      "nodes": 12,
+      "flows": 13,
+      "references": 67,
+      "review": "review-02/follow.finalize-summary.json",
+      "visual": "visual-02/follow.visual-check.html",
+      "links": []
+    },
+    {
+      "title": "命令行与 SDK 怎样返回结果",
+      "file": "results.json",
+      "html": "results.html",
+      "nodes": 13,
+      "flows": 14,
+      "references": 59,
+      "review": "review-03/results.finalize-summary.json",
+      "visual": "visual-03/results.visual-check.html",
+      "links": [
+        "history.html",
+        "attempt.html",
+        "entry.html"
+      ]
+    }
+  ]
+}

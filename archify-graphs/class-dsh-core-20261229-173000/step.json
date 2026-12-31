@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "单步准备、流式尝试与工具结果",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-step.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "单步与重试",
+        "focus": [
+          "react_loop_agent",
+          "tool_step",
+          "system_prompt",
+          "runtime_context_projection",
+          "tools_service"
+        ],
+        "note": "每次请求尝试都刷新上下文，工具批次使用本步声明。"
+      },
+      {
+        "id": "focus_2",
+        "label": "流式输出",
+        "focus": [
+          "react_loop_agent",
+          "llm_runtime",
+          "prepared_llm_call",
+          "assistant_stream_attempt",
+          "session_iface"
+        ],
+        "note": "驱动将流帧交给尝试对象，通过回调追加消息或尝试记录。"
+      }
+    ],
+    "parentHref": "dsh-class-core.html"
+  },
+  "types": [
+    {
+      "id": "react_loop_agent",
+      "label": "ReactLoopAgent",
+      "kind": "class",
+      "sublabel": "回合与步骤的默认实现",
+      "methods": [
+        {
+          "name": "preStep",
+          "visibility": "private",
+          "parameters": "target: InboxTarget, position: { turn: number; step: number }",
+          "returns": "Promise<PreparedStep>"
+        },
+        {
+          "name": "step",
+          "visibility": "private",
+          "parameters": "decision: Extract<PreparedStep, { kind: 'enter' }>",
+          "returns": "Promise<StepEndReason | null>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 291
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 428,
+          "end_line": 428
+        }
+      ]
+    },
+    {
+      "id": "runtime_context_projection",
+      "label": "RuntimeContextProjection",
+      "kind": "class",
+      "sublabel": "比较上下文并生成增量消息",
+      "methods": [
+        {
+          "name": "project",
+          "visibility": "public",
+          "parameters": "sections: readonly ContextSnapshotSection[]",
+          "returns": "UserMessage | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/runtime-context.ts",
+          "line": 37,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "system_prompt",
+      "label": "SystemPrompt",
+      "kind": "class",
+      "sublabel": "ctx.systemPrompt · 组装模型输入",
+      "methods": [
+        {
+          "name": "section",
+          "visibility": "public",
+          "parameters": "section: PromptSection",
+          "returns": "() => void"
+        },
+        {
+          "name": "context",
+          "visibility": "public",
+          "parameters": "context: PromptContext",
+          "returns": "() => void"
+        },
+        {
+          "name": "tools",
+          "visibility": "public",
+          "parameters": "provider: (context: AssembleContext) => ToolProviderResult",
+          "returns": "() => void"
+        },
+        {
+          "name": "variable",
+          "visibility": "public",
+          "parameters": "name: string, provider: (context: AssembleContext) => string | undefined",
+          "returns": "() => void"
+        },
+        {
+          "name": "assemble",
+          "visibility": "public",
+          "parameters": "context: AssembleContext = {}",
+          "returns": "Promise<PromptAssembly>"
+        },
+        {
+          "name": "refreshContext",
+          "visibility": "public",
+          "parameters": "assembly: PromptAssembly, context: AssembleContext = {}",
+          "returns": "PromptAssembly"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 503,
+          "end_line": 581
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 626,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 727,
+          "end_line": 727
+        }
+      ]
+    },
+    {
+      "id": "tool_step",
+      "label": "ToolStep",
+      "kind": "class",
+      "sublabel": "按实例截取一步的工具声明",
+      "attributes": [
+        {
+          "name": "agent",
+          "visibility": "public",
+          "type": "Agent"
+        },
+        {
+          "name": "declarations",
+          "visibility": "public",
+          "type": "readonly ToolDefinition[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "capture",
+          "visibility": "public",
+          "static": true,
+          "parameters": "tools: Pick<ToolRegistry, 'getAll'>, agent: Agent",
+          "returns": "ToolStep"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 15,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "tools_service",
+      "label": "ToolsService",
+      "kind": "class",
+      "sublabel": "ctx.tools · 选择根注册表并执行批次",
+      "methods": [
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "input: ToolBatchInput",
+          "returns": "Promise<ToolBatchResult>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 107,
+          "end_line": 107
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 553
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime",
+      "label": "LlmRuntime",
+      "kind": "class",
+      "sublabel": "ctx.llm · 选择适配器与分派请求",
+      "methods": [
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "config: LlmCallConfig, signal?: AbortSignal, configure?: ConfigureCall",
+          "returns": "Promise<PreparedLlmCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 344,
+          "end_line": 344
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 967
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1184,
+          "end_line": 1184
+        }
+      ]
+    },
+    {
+      "id": "prepared_llm_call",
+      "label": "PreparedLlmCall",
+      "kind": "interface",
+      "sublabel": "绑定配置的单次调用",
+      "attributes": [
+        {
+          "name": "config",
+          "visibility": "public",
+          "type": "LlmCallConfig"
+        }
+      ],
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 159,
+          "end_line": 181
+        }
+      ]
+    },
+    {
+      "id": "assistant_stream_attempt",
+      "label": "AssistantStreamAttempt",
+      "kind": "class",
+      "sublabel": "一次请求的流式输出",
+      "attributes": [
+        {
+          "name": "attemptId",
+          "visibility": "public",
+          "type": "LlmAttemptId"
+        }
+      ],
+      "methods": [
+        {
+          "name": "start",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "push",
+          "visibility": "public",
+          "parameters": "chunk: StreamChunk",
+          "returns": "void"
+        },
+        {
+          "name": "settle",
+          "visibility": "public",
+          "parameters": "eventType: 'assistant/message' | 'assistant/attempt', append: () => SessionSeq",
+          "returns": "void"
+        },
+        {
+          "name": "abandon",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "interruptedBlocks",
+          "visibility": "public",
+          "returns": "ContentBlock[]"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 19,
+          "end_line": 101
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 123,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "session_iface",
+      "label": "Session",
+      "kind": "interface",
+      "sublabel": "dsh-session · 事件日志接口",
+      "attributes": [
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        }
+      ],
+      "methods": [
+        {
+          "name": "requestHeader",
+          "visibility": "public",
+          "returns": "EpochHeader | undefined",
+          "abstract": true
+        },
+        {
+          "name": "deriveMessages",
+          "visibility": "public",
+          "returns": "Message[]",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 31,
+          "end_line": 31
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 117,
+          "end_line": 189
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 223,
+          "end_line": 223
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "react_loop_agent__tool_step",
+      "from": "react_loop_agent",
+      "to": "tool_step",
+      "kind": "dependency",
+      "label": "每步捕获一次",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 302
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__system_prompt",
+      "from": "react_loop_agent",
+      "to": "system_prompt",
+      "kind": "dependency",
+      "label": "组装并刷新上下文",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 307
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 443
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__llm_runtime",
+      "from": "react_loop_agent",
+      "to": "llm_runtime",
+      "kind": "dependency",
+      "label": "准备请求或直接取流",
+      "detail": "仅当准备阶段报告 NO_ADAPTER 时，驱动保留原配置，改从运行时的流入口调用。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 479
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__tools_service",
+      "from": "react_loop_agent",
+      "to": "tools_service",
+      "kind": "dependency",
+      "label": "未触顶且有工具调用",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 576,
+          "end_line": 607
+        }
+      ],
+      "detail": "若模型以 max-tokens 结束，驱动提交助手消息后结束本步。只有正常完成且存在工具调用时才执行批次。"
+    },
+    {
+      "id": "tools_service__system_prompt",
+      "from": "tools_service",
+      "to": "system_prompt",
+      "kind": "dependency",
+      "label": "注册声明提供函数",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 137,
+          "end_line": 148
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__runtime_context_projection",
+      "from": "react_loop_agent",
+      "to": "runtime_context_projection",
+      "kind": "dependency",
+      "label": "比较上下文变化",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 146,
+          "end_line": 152
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 309
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 443
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__prepared_llm_call",
+      "from": "react_loop_agent",
+      "to": "prepared_llm_call",
+      "kind": "dependency",
+      "label": "准备成功时取流",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 477,
+          "end_line": 485
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__assistant_stream_attempt",
+      "from": "react_loop_agent",
+      "to": "assistant_stream_attempt",
+      "kind": "composition",
+      "label": "每次尝试新建",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 486
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 576,
+          "end_line": 584
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 609,
+          "end_line": 611
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__session_iface",
+      "from": "react_loop_agent",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "提交输入与尝试结果",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 444,
+          "end_line": 464
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 521
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 574,
+          "end_line": 586
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime__prepared_llm_call",
+      "from": "llm_runtime",
+      "to": "prepared_llm_call",
+      "kind": "dependency",
+      "label": "返回一次性调用",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 973
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 992,
+          "end_line": 1020
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "模型固定时点",
+      "items": [
+        "准备步骤后，请求钩子若更换供应商、模型或推理强度，驱动会拒绝本次请求。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "工具批次返回后",
+      "items": [
+        "附加上下文进入下一步队列。批次报告 concluded 时本步返回完成，否则允许继续。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "输出令牌上限",
+      "items": [
+        "以 max-tokens 结束时，即使消息含有工具调用，驱动也会跳过该批次。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,755 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "模型、文件与命令执行的服务接口",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-capabilities-20261229-173000/dsh-class-capabilities.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "模型与文件引用",
+        "focus": [
+          "llm_runtime",
+          "llm_adapter",
+          "deepseek_adapter",
+          "piai_adapter",
+          "file_system"
+        ],
+        "note": "供应商适配与附件路径转换是两项独立职责。"
+      },
+      {
+        "id": "focus_2",
+        "label": "执行主机",
+        "focus": [
+          "shell_executor",
+          "local_bash",
+          "sandbox_bash",
+          "subprocess_runtime",
+          "sandbox_provider",
+          "ssh_subprocess_runtime",
+          "ssh_sandbox_provider",
+          "ssh_connection",
+          "ssh_fs"
+        ],
+        "note": "图中以 Bash 为例。SSH 文件、进程和隔离服务通过同一连接访问远端。"
+      }
+    ],
+    "parentHref": "index.html"
+  },
+  "types": [
+    {
+      "id": "llm_runtime",
+      "label": "LlmRuntime",
+      "kind": "class",
+      "sublabel": "ctx.llm · 选择适配器与分派请求",
+      "methods": [
+        {
+          "name": "registerAdapter",
+          "visibility": "public",
+          "parameters": "providers: string[], adapter: LlmAdapter",
+          "returns": "AdapterRegistrationHandle"
+        },
+        {
+          "name": "fileReadPath",
+          "visibility": "private",
+          "parameters": "ref: FileAttachmentRef",
+          "returns": "string | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 344,
+          "end_line": 391
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1050,
+          "end_line": 1050
+        }
+      ],
+      "row": 5,
+      "col": 2
+    },
+    {
+      "id": "llm_adapter",
+      "label": "LlmAdapter",
+      "kind": "abstract",
+      "sublabel": "模型供应商适配基类",
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 198,
+          "end_line": 198
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 292,
+          "end_line": 292
+        }
+      ],
+      "row": 5,
+      "col": 1
+    },
+    {
+      "id": "deepseek_adapter",
+      "label": "DeepSeekAdapter",
+      "kind": "class",
+      "sublabel": "DeepSeek 直连适配器",
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions<string>",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 28,
+          "end_line": 61
+        }
+      ],
+      "row": 6,
+      "col": 0
+    },
+    {
+      "id": "piai_adapter",
+      "label": "PiAiAdapter",
+      "kind": "class",
+      "sublabel": "通过 pi-ai 调用模型",
+      "methods": [
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 267,
+          "end_line": 267
+        },
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 415,
+          "end_line": 415
+        }
+      ],
+      "row": 6,
+      "col": 1
+    },
+    {
+      "id": "file_system",
+      "label": "FileSystem",
+      "kind": "abstract",
+      "sublabel": "ctx.fs · 路径与文件操作",
+      "methods": [
+        {
+          "name": "processPathFromHostPath",
+          "visibility": "public",
+          "parameters": "hostPath: string",
+          "returns": "string | undefined"
+        },
+        {
+          "name": "readText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<string>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 115,
+          "end_line": 180
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 233,
+          "end_line": 233
+        }
+      ],
+      "row": 4,
+      "col": 2
+    },
+    {
+      "id": "local_fs",
+      "label": "LocalFileSystem",
+      "kind": "class",
+      "sublabel": "本地文件读写",
+      "methods": [
+        {
+          "name": "readText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<string>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 58,
+          "end_line": 58
+        },
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 166,
+          "end_line": 166
+        }
+      ],
+      "row": 4,
+      "col": 1
+    },
+    {
+      "id": "sandboxed_fs",
+      "label": "SandboxedFileSystem",
+      "kind": "class",
+      "sublabel": "本地写入前检查路径",
+      "methods": [
+        {
+          "name": "checkedTarget",
+          "visibility": "private",
+          "parameters": "target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsTarget>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 35,
+          "end_line": 35
+        },
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 150,
+          "end_line": 150
+        }
+      ],
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "ssh_fs",
+      "label": "SshFileSystem",
+      "kind": "class",
+      "sublabel": "通过 SSH 执行文件操作",
+      "methods": [
+        {
+          "name": "readText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<string>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 16,
+          "end_line": 44
+        }
+      ],
+      "row": 3,
+      "col": 2
+    },
+    {
+      "id": "ssh_connection",
+      "label": "SshConnection",
+      "kind": "class",
+      "sublabel": "ctx.ssh · RPC 与数据流",
+      "attributes": [
+        {
+          "name": "ready",
+          "visibility": "public",
+          "type": "Promise<Hello>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/ssh/src/index.ts",
+          "line": 59,
+          "end_line": 72
+        },
+        {
+          "path": "packages/ssh/ssh/src/index.ts",
+          "line": 204,
+          "end_line": 204
+        }
+      ],
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "shell_executor",
+      "label": "ShellExecutor",
+      "kind": "abstract",
+      "sublabel": "ctx.shell · 解析请求并执行",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec",
+          "abstract": true
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/shell/src/index.ts",
+          "line": 66,
+          "end_line": 104
+        }
+      ],
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "local_bash",
+      "label": "LocalBashExecutor",
+      "kind": "class",
+      "sublabel": "Bash 命令与进程管理",
+      "methods": [
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 97,
+          "end_line": 97
+        },
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 192,
+          "end_line": 192
+        }
+      ],
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "sandbox_bash",
+      "label": "SandboxBashExecutor",
+      "kind": "class",
+      "sublabel": "按策略包装 Bash 命令",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 85
+        }
+      ],
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "subprocess_runtime",
+      "label": "SubprocessRuntime",
+      "kind": "abstract",
+      "sublabel": "ctx.subprocess · 进程与终端",
+      "methods": [
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "line": 124,
+          "end_line": 160
+        }
+      ],
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "sandbox_provider",
+      "label": "SandboxProvider",
+      "kind": "abstract",
+      "sublabel": "ctx.sandbox · 进程隔离接口",
+      "methods": [
+        {
+          "name": "describe",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SandboxBackendDescription | undefined>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox/src/index.ts",
+          "line": 225,
+          "end_line": 251
+        }
+      ],
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "ssh_subprocess_runtime",
+      "label": "SshSubprocessRuntime",
+      "kind": "class",
+      "sublabel": "远程进程与伪终端",
+      "methods": [
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 229,
+          "end_line": 274
+        }
+      ],
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "ssh_sandbox_provider",
+      "label": "SshSandboxProvider",
+      "kind": "class",
+      "sublabel": "远程隔离参数",
+      "methods": [
+        {
+          "name": "describe",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SandboxBackendDescription | undefined>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 11,
+          "end_line": 41
+        }
+      ],
+      "row": 3,
+      "col": 1
+    }
+  ],
+  "relationships": [
+    {
+      "id": "local_fs__file_system",
+      "from": "local_fs",
+      "to": "file_system",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 58,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "sandboxed_fs__local_fs",
+      "from": "sandboxed_fs",
+      "to": "local_fs",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 35,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs__file_system",
+      "from": "ssh_fs",
+      "to": "file_system",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 16,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs__ssh_connection",
+      "from": "ssh_fs",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "文件 RPC",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 78,
+          "end_line": 92
+        },
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 125,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "deepseek_adapter__llm_adapter",
+      "from": "deepseek_adapter",
+      "to": "llm_adapter",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 28,
+          "end_line": 28
+        }
+      ]
+    },
+    {
+      "id": "piai_adapter__llm_adapter",
+      "from": "piai_adapter",
+      "to": "llm_adapter",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "line": 267,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime__llm_adapter",
+      "from": "llm_runtime",
+      "to": "llm_adapter",
+      "kind": "dependency",
+      "label": "按供应商选择适配器",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 391,
+          "end_line": 406
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 969,
+          "end_line": 973
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1023,
+          "end_line": 1030
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime__file_system",
+      "from": "llm_runtime",
+      "to": "file_system",
+      "kind": "dependency",
+      "label": "有附件路径时尝试映射",
+      "detail": "运行时只按结构调用可选的路径映射方法，未直接导入文件系统包。",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1050,
+          "end_line": 1064
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 180,
+          "end_line": 182
+        }
+      ]
+    },
+    {
+      "id": "local_bash__shell_executor",
+      "from": "local_bash",
+      "to": "shell_executor",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 97,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "sandbox_bash__local_bash",
+      "from": "sandbox_bash",
+      "to": "local_bash",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "local_bash__subprocess_runtime",
+      "from": "local_bash",
+      "to": "subprocess_runtime",
+      "kind": "dependency",
+      "label": "启动子进程",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 262,
+          "end_line": 266
+        }
+      ]
+    },
+    {
+      "id": "sandbox_bash__sandbox_provider",
+      "from": "sandbox_bash",
+      "to": "sandbox_provider",
+      "kind": "dependency",
+      "label": "仅受限模式包装命令",
+      "citations": [
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 89,
+          "end_line": 104
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 187,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime__subprocess_runtime",
+      "from": "ssh_subprocess_runtime",
+      "to": "subprocess_runtime",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 229,
+          "end_line": 229
+        }
+      ]
+    },
+    {
+      "id": "ssh_sandbox_provider__sandbox_provider",
+      "from": "ssh_sandbox_provider",
+      "to": "sandbox_provider",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 11,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime__ssh_connection",
+      "from": "ssh_subprocess_runtime",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "启动远程进程",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 274,
+          "end_line": 280
+        },
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 294,
+          "end_line": 310
+        }
+      ]
+    },
+    {
+      "id": "ssh_sandbox_provider__ssh_connection",
+      "from": "ssh_sandbox_provider",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "请求远端隔离",
+      "citations": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 11,
+          "end_line": 22
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "如何读继承线",
+      "items": [
+        "本地 Bash 实现通过 ctx.subprocess 启动进程。底层运行位置由挂载的进程服务决定。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "适用范围",
+      "items": [
+        "这里展示 SSH 提供者的协作。仅替换文件服务无法同时切换进程与隔离服务。"
+      ]
+    }
+  ],
+  "layout": {
+    "mode": "grid",
+    "typeMaxW": 300,
+    "gapX": 160,
+    "gapY": 105
+  }
+}

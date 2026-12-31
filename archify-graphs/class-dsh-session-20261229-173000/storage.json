@@ -1,0 +1,698 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "JSONL 与 SQLite 的会话持久化",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-session-20261229-173000/dsh-class-storage.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "文件后端",
+        "focus": [
+          "session_persistence",
+          "jsonl_session_persistence",
+          "jsonl_backend_tracker",
+          "jsonl_session_handle",
+          "session_handle"
+        ],
+        "note": "追踪器收到事件后查找对应的写入器。残尾修复延迟到真正写入时。"
+      },
+      {
+        "id": "focus_2",
+        "label": "分段后端",
+        "focus": [
+          "session_persistence",
+          "sqlite_session_persistence",
+          "legacy_session_migration",
+          "sqlite_store",
+          "sqlite_session_handle",
+          "session_handle"
+        ],
+        "note": "旧会话可能在首次打开时导入，即使调用方请求只读访问。"
+      }
+    ],
+    "parentHref": "dsh-class-session.html"
+  },
+  "types": [
+    {
+      "id": "session_persistence",
+      "label": "SessionPersistence",
+      "kind": "abstract",
+      "sublabel": "ctx.sessionPersistence · 存储接口",
+      "attributes": [
+        {
+          "name": "identity",
+          "visibility": "public",
+          "type": "symbol"
+        },
+        {
+          "name": "persistenceId",
+          "visibility": "public",
+          "type": "SessionPersistenceId | undefined"
+        }
+      ],
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionPersistenceCreateOptions",
+          "returns": "Promise<SessionHandle>",
+          "abstract": true
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions",
+          "returns": "Promise<SessionHandle>",
+          "abstract": true
+        },
+        {
+          "name": "stat",
+          "visibility": "public",
+          "parameters": "id: SessionId, options?: SessionPersistenceStatOptions",
+          "returns": "Promise<SessionPersistenceSnapshot | undefined>",
+          "abstract": true
+        },
+        {
+          "name": "list",
+          "visibility": "public",
+          "parameters": "options?: SessionPersistenceListOptions",
+          "returns": "Promise<readonly SessionPersistenceSnapshot[]>",
+          "abstract": true
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "capabilities",
+          "visibility": "public",
+          "returns": "SessionPersistenceCapabilities",
+          "abstract": true
+        },
+        {
+          "name": "reserveDeletion",
+          "visibility": "public",
+          "parameters": "id: SessionId, options?: SessionPersistenceReserveDeletionOptions",
+          "returns": "Promise<SessionDeletionReservation>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 229,
+          "end_line": 309
+        },
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 326,
+          "end_line": 388
+        }
+      ],
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "session_handle",
+      "label": "SessionHandle",
+      "kind": "interface",
+      "sublabel": "单会话读句柄或写句柄",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "header",
+          "visibility": "public",
+          "type": "SessionHeader"
+        },
+        {
+          "name": "inheritedEventCount",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "access",
+          "visibility": "public",
+          "type": "SessionAccess"
+        }
+      ],
+      "methods": [
+        {
+          "name": "read",
+          "visibility": "public",
+          "parameters": "offset?: number, length?: number, options?: SessionHandleReadOptions",
+          "returns": "Promise<SessionHandleReadResult>",
+          "abstract": true
+        },
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[], options?: SessionHandleAppendOptions",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "parameters": "options?: SessionHandleFlushOptions",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence/src/handle.ts",
+          "line": 59,
+          "end_line": 116
+        }
+      ],
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "jsonl_session_persistence",
+      "label": "JsonlSessionPersistence",
+      "kind": "class",
+      "sublabel": "基础配置的文件后端",
+      "detail": "读打开可使用内存转换结果，写打开取得租约后才发布准备好的新代。支持删除预留。",
+      "methods": [
+        {
+          "name": "prepare",
+          "visibility": "public",
+          "parameters": "id: SessionId, signal?: AbortSignal",
+          "returns": "Promise<PreparedLegacySession>"
+        },
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionPersistenceCreateOptions",
+          "returns": "Promise<SessionHandle>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions",
+          "returns": "Promise<SessionHandle>"
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "stat",
+          "visibility": "public",
+          "parameters": "id: SessionId, options?: SessionPersistenceStatOptions",
+          "returns": "Promise<SessionPersistenceSnapshot | undefined>"
+        },
+        {
+          "name": "list",
+          "visibility": "public",
+          "parameters": "options?: SessionPersistenceListOptions",
+          "returns": "Promise<readonly SessionPersistenceSnapshot[]>"
+        },
+        {
+          "name": "capabilities",
+          "visibility": "public",
+          "returns": "SessionPersistenceCapabilities"
+        },
+        {
+          "name": "reserveDeletion",
+          "visibility": "public",
+          "parameters": "id: SessionId, options?: SessionPersistenceReserveDeletionOptions",
+          "returns": "Promise<SessionDeletionReservation>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 353,
+          "end_line": 489
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 559,
+          "end_line": 611
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 663,
+          "end_line": 764
+        }
+      ],
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "sqlite_session_persistence",
+      "label": "SqliteSessionPersistence",
+      "kind": "class",
+      "sublabel": "可选的分段存储后端",
+      "detail": "该实现报告 delete 为 false。打开时先判断已有的存储位置。",
+      "methods": [
+        {
+          "name": "start",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "capabilities",
+          "visibility": "public",
+          "returns": "SessionPersistenceCapabilities"
+        },
+        {
+          "name": "compactStorage",
+          "visibility": "public",
+          "returns": "Promise<SessionStorageCompaction>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 48,
+          "end_line": 97
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 205,
+          "end_line": 278
+        }
+      ],
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "jsonl_session_handle",
+      "label": "JsonlSessionHandle",
+      "kind": "class",
+      "sublabel": "文件读写与批量刷新",
+      "detail": "只有非空写入批次在取得租约并检查连续性后，才会处理待截断的残尾并重写恢复的事件。",
+      "methods": [
+        {
+          "name": "enqueueLive",
+          "visibility": "public",
+          "parameters": "event: SessionEvent, reportBackgroundFailure: (error: unknown) => void",
+          "returns": "void"
+        },
+        {
+          "name": "drainLive",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 87,
+          "end_line": 87
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 228,
+          "end_line": 293
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 324,
+          "end_line": 346
+        }
+      ],
+      "row": 0,
+      "col": 2
+    },
+    {
+      "id": "sqlite_session_handle",
+      "label": "SqliteSessionHandle",
+      "kind": "class",
+      "sublabel": "分段存储的会话句柄",
+      "methods": [
+        {
+          "name": "receive",
+          "visibility": "public",
+          "parameters": "event: SessionEvent",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "drainLive",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1519,
+          "end_line": 1598
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1654,
+          "end_line": 1654
+        }
+      ],
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "jsonl_backend_tracker",
+      "label": "JsonlBackendTracker",
+      "kind": "class",
+      "sublabel": "按会话定位活跃写入器",
+      "methods": [
+        {
+          "name": "claimWrite",
+          "visibility": "public",
+          "parameters": "id: SessionId",
+          "returns": "void"
+        },
+        {
+          "name": "adopt",
+          "visibility": "public",
+          "parameters": "handle: JsonlSessionHandle",
+          "returns": "JsonlSessionHandle"
+        },
+        {
+          "name": "flushAll",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 396,
+          "end_line": 436
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 542,
+          "end_line": 568
+        }
+      ],
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "sqlite_store",
+      "label": "SqliteStore",
+      "kind": "class",
+      "sublabel": "管理 SQLite 数据库与写入器",
+      "attributes": [
+        {
+          "name": "path",
+          "visibility": "public",
+          "type": "string"
+        }
+      ],
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionPersistenceCreateOptions",
+          "returns": "Promise<SqliteSessionHandle>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, access: SessionAccess, signal?: AbortSignal, ownership?: { release(): Promise<void> }",
+          "returns": "Promise<SqliteSessionHandle>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 184,
+          "end_line": 186
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 872,
+          "end_line": 872
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 972,
+          "end_line": 973
+        }
+      ],
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "legacy_session_migration",
+      "label": "LegacySessionMigration",
+      "kind": "class",
+      "sublabel": "首次访问旧会话时协调导入",
+      "methods": [
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions",
+          "returns": "Promise<SessionHandle>"
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "line": 14,
+          "end_line": 90
+        }
+      ],
+      "row": 3,
+      "col": 0
+    }
+  ],
+  "relationships": [
+    {
+      "id": "jsonl_session_persistence__session_persistence",
+      "from": "jsonl_session_persistence",
+      "to": "session_persistence",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 353,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "id": "sqlite_session_persistence__session_persistence",
+      "from": "sqlite_session_persistence",
+      "to": "session_persistence",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 48,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "session_persistence__session_handle",
+      "from": "session_persistence",
+      "to": "session_handle",
+      "kind": "dependency",
+      "label": "返回读或写句柄",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence/src/index.ts",
+          "line": 309,
+          "end_line": 331
+        }
+      ]
+    },
+    {
+      "id": "jsonl_session_handle__session_handle",
+      "from": "jsonl_session_handle",
+      "to": "session_handle",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 87,
+          "end_line": 87
+        }
+      ]
+    },
+    {
+      "id": "sqlite_session_handle__session_handle",
+      "from": "sqlite_session_handle",
+      "to": "session_handle",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1519,
+          "end_line": 1519
+        }
+      ]
+    },
+    {
+      "id": "jsonl_session_persistence__jsonl_backend_tracker",
+      "from": "jsonl_session_persistence",
+      "to": "jsonl_backend_tracker",
+      "kind": "dependency",
+      "label": "登记句柄与写入权",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 507,
+          "end_line": 524
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 615
+        }
+      ]
+    },
+    {
+      "id": "jsonl_backend_tracker__jsonl_session_handle",
+      "from": "jsonl_backend_tracker",
+      "to": "jsonl_session_handle",
+      "kind": "dependency",
+      "label": "有写入器才入队",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 542,
+          "end_line": 553
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 632
+        }
+      ]
+    },
+    {
+      "id": "sqlite_session_persistence__sqlite_store",
+      "from": "sqlite_session_persistence",
+      "to": "sqlite_store",
+      "kind": "composition",
+      "label": "新建或打开已选会话",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 62,
+          "end_line": 72
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 195,
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "sqlite_session_persistence__legacy_session_migration",
+      "from": "sqlite_session_persistence",
+      "to": "legacy_session_migration",
+      "kind": "dependency",
+      "label": "未选中时委托打开",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 87,
+          "end_line": 90
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 205,
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "legacy_session_migration__sqlite_store",
+      "from": "legacy_session_migration",
+      "to": "sqlite_store",
+      "kind": "dependency",
+      "label": "必要时导入再打开",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "line": 42,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "sqlite_store__sqlite_session_handle",
+      "from": "sqlite_store",
+      "to": "sqlite_session_handle",
+      "kind": "dependency",
+      "label": "创建并跟踪写入器",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1104,
+          "end_line": 1126
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1456,
+          "end_line": 1463
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "两种迁移的区别",
+      "items": [
+        "JSONL 的读打开不会发布新代。SQLite 如需从旧 JSONL 导入，会在取得租约后重新检查归属，再决定是否导入。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "追加与持久化",
+      "items": [
+        "两种后端都监听会话事件。活跃写入器接收事件后仍需排空待写批次，刷新失败会向调用方报告。"
+      ]
+    }
+  ],
+  "layout": {
+    "mode": "grid",
+    "typeMaxW": 335,
+    "gapX": 130,
+    "gapY": 105
+  }
+}

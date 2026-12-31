@@ -1,0 +1,356 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "只读与可写数据的继承关系",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-session-20261229-173000/dsh-class-arrays.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "接口与内存实现",
+        "focus": [
+          "readonly_session_data",
+          "session_data",
+          "readonly_array_session_data",
+          "array_session_data",
+          "persisted_session_data",
+          "readonly_persisted_session_data"
+        ],
+        "note": "两个可写类都实现 SessionData，持久化类复用数组读取逻辑。"
+      }
+    ],
+    "parentHref": "dsh-class-session.html"
+  },
+  "types": [
+    {
+      "id": "session_data",
+      "label": "SessionData",
+      "kind": "interface",
+      "sublabel": "可写数据与关闭操作",
+      "methods": [
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "events: readonly SessionEvent[]",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "readonlyView",
+          "visibility": "public",
+          "returns": "ReadonlySessionData",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "readonly_session_data",
+      "label": "ReadonlySessionData",
+      "kind": "interface",
+      "sublabel": "只读数据与分叉",
+      "attributes": [
+        {
+          "name": "header",
+          "visibility": "public",
+          "type": "SessionHeader"
+        },
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "isEmpty",
+          "visibility": "public",
+          "type": "boolean"
+        },
+        {
+          "name": "inheritedEventCount",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        },
+        {
+          "name": "persistedEventCount?",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        }
+      ],
+      "methods": [
+        {
+          "name": "readEvents",
+          "visibility": "public",
+          "parameters": "fromSeq?: SessionLogOffset, toSeqExclusive?: SessionLogOffset",
+          "returns": "Promise<readonly SessionEvent[]>",
+          "abstract": true
+        },
+        {
+          "name": "getState",
+          "visibility": "public",
+          "parameters": "key: string",
+          "returns": "SessionStateEntry<unknown> | undefined",
+          "abstract": true
+        },
+        {
+          "name": "getStates",
+          "visibility": "public",
+          "parameters": "keys?: SessionStateKeySelection",
+          "returns": "SessionStateSnapshot",
+          "abstract": true
+        },
+        {
+          "name": "fork",
+          "visibility": "public",
+          "parameters": "childId: SessionId, options: SessionForkOptions",
+          "returns": "Promise<SessionData>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 162,
+          "end_line": 235
+        }
+      ]
+    },
+    {
+      "id": "readonly_array_session_data",
+      "label": "ReadonlyArraySessionData",
+      "kind": "class",
+      "sublabel": "内存事件数组与查询",
+      "attributes": [
+        {
+          "name": "events",
+          "visibility": "protected",
+          "type": "SessionEvent[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "snapshotEvents",
+          "visibility": "public",
+          "parameters": "fromSeq: SessionLogOffset = SessionLogOffset(0), toSeqExclusive: SessionLogOffset = this.seq",
+          "returns": "readonly SessionEvent[]"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data-array.ts",
+          "line": 25,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "array_session_data",
+      "label": "ArraySessionData",
+      "kind": "class",
+      "sublabel": "启用内存追加",
+      "attributes": [
+        {
+          "name": "writable",
+          "visibility": "protected",
+          "type": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data-array.ts",
+          "line": 212,
+          "end_line": 213
+        }
+      ]
+    },
+    {
+      "id": "readonly_persisted_session_data",
+      "label": "ReadonlyPersistedSessionData",
+      "kind": "class",
+      "sublabel": "共享刷新、关闭与分叉逻辑",
+      "attributes": [
+        {
+          "name": "handle",
+          "visibility": "private",
+          "type": "SessionHandle | undefined"
+        },
+        {
+          "name": "storedCount",
+          "visibility": "private",
+          "type": "number"
+        }
+      ],
+      "methods": [
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "fork",
+          "visibility": "public",
+          "parameters": "childId: SessionId, options: SessionForkOptions",
+          "returns": "Promise<SessionData>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 24,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data",
+      "label": "PersistedSessionData",
+      "kind": "class",
+      "sublabel": "允许追加的持久化数据",
+      "attributes": [
+        {
+          "name": "writable",
+          "visibility": "protected",
+          "type": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 99
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "session_data__readonly_session_data",
+      "from": "session_data",
+      "to": "readonly_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 239
+        }
+      ]
+    },
+    {
+      "id": "readonly_array_session_data__readonly_session_data",
+      "from": "readonly_array_session_data",
+      "to": "readonly_session_data",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data-array.ts",
+          "line": 25,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "array_session_data__readonly_array_session_data",
+      "from": "array_session_data",
+      "to": "readonly_array_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data-array.ts",
+          "line": 212,
+          "end_line": 212
+        }
+      ]
+    },
+    {
+      "id": "array_session_data__session_data",
+      "from": "array_session_data",
+      "to": "session_data",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data-array.ts",
+          "line": 212,
+          "end_line": 212
+        }
+      ]
+    },
+    {
+      "id": "readonly_persisted_session_data__readonly_array_session_data",
+      "from": "readonly_persisted_session_data",
+      "to": "readonly_array_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 24,
+          "end_line": 24
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data__readonly_persisted_session_data",
+      "from": "persisted_session_data",
+      "to": "readonly_persisted_session_data",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "persisted_session_data__session_data",
+      "from": "persisted_session_data",
+      "to": "session_data",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 98,
+          "end_line": 98
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "两条实现路径",
+      "items": [
+        "ArraySessionData 直接启用数组写入。PersistedSessionData 通过持久化基类复用数组，再启用写入。"
+      ]
+    }
+  ]
+}

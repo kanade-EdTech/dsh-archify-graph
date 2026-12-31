@@ -1,0 +1,551 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "流式回复、取消与重试",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/attempt.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "请求派发"
+    },
+    {
+      "label": "流处理"
+    },
+    {
+      "label": "结果判定"
+    },
+    {
+      "label": "写入会话"
+    },
+    {
+      "label": "后续去向"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "call",
+      "label": "冻结请求",
+      "sublabel": "每次尝试一份",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 437
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 481
+        }
+      ],
+      "href": "request.html"
+    },
+    {
+      "stage": 0,
+      "id": "cancel",
+      "label": "取消信号",
+      "sublabel": "流启动后",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 480,
+          "end_line": 488
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 518
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "stream",
+      "label": "模型流",
+      "sublabel": "llm/stream",
+      "type": "backend",
+      "detail": "使用已准备的调用或直接走运行时。适配器错误可转换为结束块。",
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1184,
+          "end_line": 1198
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 478,
+          "end_line": 486
+        }
+      ],
+      "href": "transport.html"
+    },
+    {
+      "stage": 1,
+      "id": "partial",
+      "label": "提取中断内容",
+      "sublabel": "文本或推理",
+      "type": "backend",
+      "detail": "限流已启动且还未结算时的本地取消。忽略空白、工具调用和其他内容。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 513,
+          "end_line": 532
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 169,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "live",
+      "label": "实时帧",
+      "sublabel": "开始、块、结束",
+      "type": "messagebus",
+      "detail": "开始与增量只在进程内发布。提交成功后发出带事件序号的结束帧。追加失败时发 abandoned。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 50,
+          "end_line": 72
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 79,
+          "end_line": 109
+        }
+      ],
+      "href": "follow.html"
+    },
+    {
+      "stage": 2,
+      "id": "finish",
+      "label": "结束策略",
+      "sublabel": "request-finish",
+      "type": "security",
+      "detail": "error 或 aborted 先记录尝试，再询问策略。配置的重试插件可按错误码和预算退避，压缩插件也可能请求重发。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 511
+        },
+        {
+          "path": "packages/llm/llm-retry/src/index.ts",
+          "line": 191,
+          "end_line": 224
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 241,
+          "end_line": 256
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "message",
+      "label": "助手消息",
+      "sublabel": "写入可见历史",
+      "type": "database",
+      "detail": "assistant/message 带完整的已收流记录。中断分支另外标记 interrupted。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 518,
+          "end_line": 532
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 570,
+          "end_line": 588
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "attempt",
+      "label": "尝试记录",
+      "sublabel": "不加入消息历史",
+      "type": "database",
+      "detail": "assistant/attempt 仅留在日志。同一条已结算的失败尝试不会因重试再次追加。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 490,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 534,
+          "end_line": 544
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 565
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "batch",
+      "label": "工具批次",
+      "sublabel": "筛选调用块",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ],
+      "href": "tools.html"
+    },
+    {
+      "stage": 4,
+      "id": "end",
+      "label": "结束或报错",
+      "sublabel": "返回轮循环",
+      "type": "backend",
+      "detail": "无工具或触达输出上限时结束这一步。未恢复的失败与本地取消交由轮循环收尾。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 415
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 568,
+          "end_line": 568
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "retry",
+      "label": "同一步重发",
+      "sublabel": "重新准备请求",
+      "type": "backend",
+      "detail": "按决策执行可选的 beforeResend，重查取消信号后继续。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 566
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 446
+        }
+      ],
+      "href": "request.html"
+    }
+  ],
+  "flows": [
+    {
+      "id": "call-to-stream",
+      "from": "call",
+      "to": "stream",
+      "label": "请求与信号",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 481
+        }
+      ]
+    },
+    {
+      "id": "stream-to-live",
+      "from": "stream",
+      "to": "live",
+      "label": "开始与增量",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 473,
+          "end_line": 486
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 50,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "stream-to-finish",
+      "from": "stream",
+      "to": "finish",
+      "label": "结束原因与用量",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 487,
+          "end_line": 510
+        }
+      ]
+    },
+    {
+      "id": "cancel-to-partial",
+      "from": "cancel",
+      "to": "partial",
+      "label": "未结算时取消",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 518
+        }
+      ]
+    },
+    {
+      "id": "stream-to-partial",
+      "from": "stream",
+      "to": "partial",
+      "label": "已收内容块",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 61,
+          "end_line": 70
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 123,
+          "end_line": 125
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 169,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "partial-to-message",
+      "from": "partial",
+      "to": "message",
+      "label": "有非空内容",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 516,
+          "end_line": 532
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 169,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "partial-to-attempt",
+      "from": "partial",
+      "to": "attempt",
+      "label": "无可留内容",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 515,
+          "end_line": 517
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 533,
+          "end_line": 538
+        }
+      ]
+    },
+    {
+      "id": "finish-to-message",
+      "from": "finish",
+      "to": "message",
+      "label": "保留正常回复",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 587
+        }
+      ]
+    },
+    {
+      "id": "finish-to-attempt",
+      "from": "finish",
+      "to": "attempt",
+      "label": "失败或重试",
+      "variant": "default",
+      "detail": "失败终止块在调用结束策略之前记账。其他重发决定在重发前补记。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 496
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 562
+        }
+      ]
+    },
+    {
+      "id": "stream-to-attempt",
+      "from": "stream",
+      "to": "attempt",
+      "label": "未取消的异常",
+      "variant": "default",
+      "detail": "仅限已启动且未结算时抛出的异常，记录后重新抛出。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 515
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 539,
+          "end_line": 552
+        }
+      ]
+    },
+    {
+      "id": "message-to-batch",
+      "from": "message",
+      "to": "batch",
+      "label": "正常且可调工具",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "message-to-end",
+      "from": "message",
+      "to": "end",
+      "label": "无调用或已中断",
+      "variant": "default",
+      "detail": "触达 max-tokens 时也直接返回，不分派工具。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 515,
+          "end_line": 532
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 552,
+          "end_line": 552
+        }
+      ]
+    },
+    {
+      "id": "attempt-to-retry",
+      "from": "attempt",
+      "to": "retry",
+      "label": "获准且未取消",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 566
+        },
+        {
+          "path": "packages/llm/llm-retry/src/index.ts",
+          "line": 185,
+          "end_line": 188
+        }
+      ]
+    },
+    {
+      "id": "attempt-to-end",
+      "from": "attempt",
+      "to": "end",
+      "label": "未恢复或取消",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 538,
+          "end_line": 552
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 568
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 415
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "终止块和本地取消",
+      "items": [
+        "适配器返回 error 或 aborted 结束块时先写尝试。流处理中本地信号触发异常时，非空文本或推理可进入中断消息。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "记录与实时帧",
+      "items": [
+        "开始前抛错没有该次流记录。提交前进程退出也可能只留下客户端见过的增量。",
+        "追加成功才发 committed 结束帧，其中携带事件类型与序号。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "工具分派条件",
+      "items": [
+        "仅正常保留、未触达输出上限且带工具调用的回复触发工具批次。"
+      ]
+    }
+  ]
+}

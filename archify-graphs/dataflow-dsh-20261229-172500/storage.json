@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Session 事件怎样写入磁盘",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/storage.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "输入与策略"
+    },
+    {
+      "label": "会话分发"
+    },
+    {
+      "label": "写入缓冲"
+    },
+    {
+      "label": "持久化结果"
+    },
+    {
+      "label": "调用方"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "append",
+      "stage": 0,
+      "type": "backend",
+      "label": "追加事件",
+      "sublabel": "单条或整批",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 390,
+          "end_line": 416
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 483,
+          "end_line": 494
+        }
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "stage": 0,
+      "type": "security",
+      "label": "检查点策略",
+      "sublabel": "启用时",
+      "detail": "进入步骤前、模型流委托前、顶层工具执行前等待 flush。模型流需匹配活跃 Session，工具需关联 Agent。",
+      "sources": [
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 63,
+          "end_line": 82
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 29,
+          "end_line": 37
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "stage": 1,
+      "type": "messagebus",
+      "label": "内存日志",
+      "sublabel": "session/event",
+      "detail": "先更新日志和 SessionData。已挂接的 Session 再逐条通知观察者。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 400,
+          "end_line": 416
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 486,
+          "end_line": 494
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 41,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "flush",
+      "stage": 1,
+      "type": "backend",
+      "label": "等待所有监听器",
+      "sublabel": "session/flush",
+      "detail": "按作用域收集监听器，等待所有调用结束。没有监听器时返回 false。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 767,
+          "end_line": 784
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "stage": 2,
+      "type": "messagebus",
+      "label": "JSONL 缓冲",
+      "sublabel": "按会话串行",
+      "detail": "定时写入或显式排空。写失败会把整批放回队首，暂停定时写入。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 279,
+          "end_line": 285
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 299,
+          "end_line": 318
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 629
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "stage": 2,
+      "type": "messagebus",
+      "label": "SQLite 缓冲",
+      "sublabel": "计时或满批",
+      "detail": "定时或达到容量即排空。可重试的失败会保留批次并暂停自动写入。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1582,
+          "end_line": 1594
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/buffer.ts",
+          "line": 35,
+          "end_line": 46
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/buffer.ts",
+          "line": 69,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "stage": 3,
+      "type": "database",
+      "label": "JSONL 文件",
+      "sublabel": "可选 Zstd",
+      "detail": "首批创建头和事件。向现有文件追加时同步写入，失败则尝试恢复原文件长度。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1153,
+          "end_line": 1168
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1654,
+          "end_line": 1668
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1688,
+          "end_line": 1714
+        }
+      ]
+    },
+    {
+      "id": "blocks",
+      "stage": 3,
+      "type": "database",
+      "label": "SQLite 事件表",
+      "sublabel": "分段存储",
+      "detail": "同组批次在一个事务中提交，批次各有保存点。提交后发布路由。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1262,
+          "end_line": 1293
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1236,
+          "end_line": 1243
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1058,
+          "end_line": 1064
+        }
+      ]
+    },
+    {
+      "id": "outcome",
+      "stage": 3,
+      "type": "backend",
+      "label": "检查点结果",
+      "sublabel": "等待全部完成",
+      "detail": "Promise.allSettled 等待所有监听器，按登记顺序抛出首个失败原因。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 770,
+          "end_line": 784
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "stage": 4,
+      "type": "backend",
+      "label": "继续委托",
+      "sublabel": "调用 next",
+      "sources": [
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 29,
+          "end_line": 37
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 64,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "stage": 4,
+      "type": "security",
+      "label": "停止委托",
+      "sublabel": "错误向上传递",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 781,
+          "end_line": 783
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 29,
+          "end_line": 37
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 70,
+          "end_line": 81
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "append-to-events",
+      "from": "append",
+      "to": "events",
+      "label": "已接收事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 408,
+          "end_line": 416
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 487,
+          "end_line": 494
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-to-flush",
+      "from": "checkpoint",
+      "to": "flush",
+      "label": "活跃会话",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 29,
+          "end_line": 37
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 64,
+          "end_line": 81
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 767,
+          "end_line": 770
+        }
+      ]
+    },
+    {
+      "id": "events-to-file",
+      "from": "events",
+      "to": "file",
+      "label": "有文件写句柄",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 622
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 279,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "events-to-queue",
+      "from": "events",
+      "to": "queue",
+      "label": "有数据库写句柄",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1456,
+          "end_line": 1461
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1583,
+          "end_line": 1593
+        }
+      ]
+    },
+    {
+      "id": "flush-to-file",
+      "from": "flush",
+      "to": "file",
+      "label": "排空并同步",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 623,
+          "end_line": 630
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 208,
+          "end_line": 216
+        }
+      ]
+    },
+    {
+      "id": "flush-to-queue",
+      "from": "flush",
+      "to": "queue",
+      "label": "排空并建行",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1462,
+          "end_line": 1463
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1627,
+          "end_line": 1639
+        }
+      ]
+    },
+    {
+      "id": "file-to-log",
+      "from": "file",
+      "to": "log",
+      "label": "连续事件批次",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 311,
+          "end_line": 317
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 324,
+          "end_line": 345
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1153,
+          "end_line": 1168
+        }
+      ],
+      "detail": "写入前校验序号。若上次写入留下不完整的文件尾，先截断残缺字节并重写已恢复的完整事件。"
+    },
+    {
+      "id": "queue-to-blocks",
+      "from": "queue",
+      "to": "blocks",
+      "label": "编码事件批次",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1532,
+          "end_line": 1543
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1236,
+          "end_line": 1242
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1267,
+          "end_line": 1292
+        }
+      ]
+    },
+    {
+      "id": "flush-to-outcome",
+      "from": "flush",
+      "to": "outcome",
+      "label": "等待回调",
+      "variant": "emphasis",
+      "detail": "包括对应写句柄排空及持久化的结果。后台批写本身不产生检查点。",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 770,
+          "end_line": 783
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 623,
+          "end_line": 629
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1460,
+          "end_line": 1463
+        }
+      ]
+    },
+    {
+      "id": "outcome-to-next",
+      "from": "outcome",
+      "to": "next",
+      "label": "成功且未取消",
+      "variant": "emphasis",
+      "detail": "顶层工具在等待后若已取消，则返回取消结果并跳过执行。",
+      "citations": [
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 34,
+          "end_line": 37
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 70,
+          "end_line": 81
+        }
+      ]
+    },
+    {
+      "id": "outcome-to-stop",
+      "from": "outcome",
+      "to": "stop",
+      "label": "任一失败",
+      "variant": "security",
+      "detail": "检查点等待失败时，不调用下游模型适配器或工具。",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 780,
+          "end_line": 783
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 34,
+          "end_line": 37
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 70,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "file-to-outcome",
+      "from": "file",
+      "to": "outcome",
+      "label": "文件同步结果",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 623,
+          "end_line": 630
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 311,
+          "end_line": 318
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 770,
+          "end_line": 783
+        }
+      ],
+      "detail": "仅在显式检查点等待对应写句柄时返回结果。"
+    },
+    {
+      "id": "queue-to-outcome",
+      "from": "queue",
+      "to": "outcome",
+      "label": "事务写入结果",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1462,
+          "end_line": 1463
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1627,
+          "end_line": 1639
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 770,
+          "end_line": 783
+        }
+      ],
+      "detail": "仅在显式检查点等待对应写句柄时返回结果。"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "写入路径取决于配置",
+      "items": [
+        "活跃事件只交给对应的写句柄。没有持久化服务时，新会话可以只留在内存。",
+        "flush 的布尔值只说明是否有监听器，不能据此判断是否写盘。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "后台批写失败",
+      "items": [
+        "JSONL 保留批次并暂停自动写入。SQLite 对可重试错误也保留批次。显式排空仍失败时，检查点向调用方报错。",
+        "SQLite 已提交但路由发布失败时，写句柄记录故障，需要关闭后重新打开。"
+      ]
+    }
+  ]
+}

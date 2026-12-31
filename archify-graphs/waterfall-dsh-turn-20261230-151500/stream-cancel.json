@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "diagram_type": "waterfall",
+  "meta": {
+    "title": "DeepSeek Harness · 回答过程中取消",
+    "locale": "zh-CN",
+    "output": ".archify/waterfall-dsh-turn-20261230-151500/stream-cancel.html",
+    "parentHref": "index.html",
+    "evidence": "illustrative",
+    "unit": "ms",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "wake",
+        "label": "输入如何唤醒驱动",
+        "focus": [
+          "send",
+          "wake",
+          "open",
+          "prepare"
+        ],
+        "note": "followup 唤醒空闲驱动，先建立回合再认领输入。inject 只加入队列。"
+      },
+      {
+        "id": "prefix",
+        "label": "中断时保留什么",
+        "focus": [
+          "live",
+          "start",
+          "partial",
+          "cancel",
+          "prefix",
+          "settle",
+          "end"
+        ],
+        "note": "打断尚未结算的流时，仅保留有内容的文本和推理块。本例保留一段文本。"
+      },
+      {
+        "id": "exit",
+        "label": "取消如何收尾",
+        "focus": [
+          "cancel",
+          "close_step",
+          "close_turn",
+          "idle"
+        ],
+        "note": "回合按取消原因结束，直接退出本次驱动。"
+      }
+    ]
+  },
+  "spans": [
+    {
+      "id": "driver",
+      "name": "空闲 → 运行 → 空闲",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 1200,
+      "detail": "本例用户在模型已返回一段文本、尚未正常结束时取消。没有其他唤醒请求，驱动在回合结束后恢复空闲。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 259
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 689,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "send",
+      "parent": "driver",
+      "name": "followup 加入 next-turn",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 30,
+      "detail": "followup 将输入放入 next-turn 并请求唤醒。steer 通常加入 next-step 并请求唤醒，inject 只加入 next-step。活动已取消时，新的唤醒输入会转入 next-turn。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "wake",
+      "parent": "driver",
+      "name": "wakeDriver 启动 kick",
+      "service": "AgentLoop",
+      "start": 30,
+      "duration": 30,
+      "detail": "空闲时切换到 running，建立取消控制器并启动 kick。运行中的驱动会自行处理排队输入，维护或已取消的活动可暂存唤醒请求。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 165
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 229,
+          "end_line": 259
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "parent": "driver",
+      "name": "回合 · 用户取消",
+      "service": "AgentLoop",
+      "start": 60,
+      "duration": 1100,
+      "status": "cancelled",
+      "detail": "写 turn/start 后认领输入。执行期间用户取消，回合记录 aborted，原因保留为 user。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 689,
+          "end_line": 697
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "parent": "turn",
+      "name": "认领输入，预检放行",
+      "service": "AgentLoop",
+      "start": 60,
+      "duration": 140,
+      "detail": "先认领，再取模型和工具声明，装配提示并运行 agent/pre-step。本例准入后进入第一步。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 335,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 195,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "step",
+      "parent": "turn",
+      "name": "第 1 步 · 收到部分回答",
+      "service": "AgentLoop",
+      "start": 200,
+      "duration": 900,
+      "status": "cancelled",
+      "detail": "step/start 确认本次认领。模型回答中断，驱动保存可恢复部分后结束本步，没有工具需要执行。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 101,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 381
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 543
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "parent": "step",
+      "name": "准备调用并提交本步输入",
+      "service": "AgentLoop",
+      "start": 200,
+      "duration": 150,
+      "detail": "agent/request 和 prepareCall 返回之后才提交输入。请求保留实时 signal，取消可以中断随后进行的流式调用。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 616,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 730,
+          "end_line": 747
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "parent": "step",
+      "name": "llm/stream 期间取消",
+      "service": "LlmRuntime",
+      "start": 350,
+      "duration": 580,
+      "status": "cancelled",
+      "detail": "本例发生在实时流已开始且尚未结算时。循环检查 signal，取消后转到中断处理。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 478,
+          "end_line": 489
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 539
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 689,
+          "end_line": 708
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "parent": "live",
+      "name": "发布 start 帧",
+      "service": "LlmRuntime",
+      "start": 350,
+      "duration": 50,
+      "detail": "创建尝试标识并在首个数据块交付前发出 start 帧。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 483
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 38,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "parent": "live",
+      "name": "发布 chunk，已显示部分文本",
+      "service": "LlmRuntime",
+      "start": 400,
+      "duration": 490,
+      "detail": "实时发布数据块，同时累积紧凑流并组装内容。本例已经收到非空文本。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 483,
+          "end_line": 486
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 60,
+          "end_line": 72
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 699,
+          "end_line": 709
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "parent": "live",
+      "name": "cancel · 清队列并发出取消信号",
+      "service": "AgentLoop",
+      "start": 890,
+      "duration": 40,
+      "detail": "用户调用 cancel，默认先清空 next-step 再清空 next-turn。即使清理出错，驱动也在 finally 中中止当前活动。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 194,
+          "end_line": 204
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 188,
+          "end_line": 193
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 694,
+          "end_line": 697
+        }
+      ]
+    },
+    {
+      "id": "prefix",
+      "parent": "step",
+      "name": "筛选可保留的内容",
+      "service": "LlmRuntime",
+      "start": 930,
+      "duration": 50,
+      "detail": "interruptedBlocks 按流顺序保留非空的文本和推理块，包括尚未闭合的块。工具调用不进入这条中断消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 518
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 162,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "settle",
+      "parent": "step",
+      "name": "写 assistant/message · interrupted",
+      "service": "Session",
+      "start": 980,
+      "duration": 50,
+      "emphasis": true,
+      "detail": "本例有可保留的文本，助手消息带 interrupted 标记和收到的紧凑流，追加到模型可见历史。下次请求可读到该片段。若没有可保留内容，则只写 assistant/attempt。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 515,
+          "end_line": 539
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 699,
+          "end_line": 721
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "parent": "step",
+      "name": "提交后发布 committed 结束帧",
+      "service": "AgentLoop",
+      "start": 1030,
+      "duration": 30,
+      "detail": "settle 先取得已提交事件的序号，再发出 end。若写入失败则改发 abandoned 并抛出写入错误。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 109
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 515,
+          "end_line": 552
+        }
+      ]
+    },
+    {
+      "id": "close_step",
+      "parent": "step",
+      "name": "停止监听并写 step/end",
+      "service": "Session",
+      "start": 1060,
+      "duration": 40,
+      "detail": "取消沿异常路径退出步骤。本例中断的消息没有工具调用，无需补结果，驱动释放监听后追加 step/end。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 381
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 162,
+          "end_line": 179
+        },
+        {
+          "path": "packages/core/agent-loop/tests/cancel.spec.ts",
+          "line": 711,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "close_turn",
+      "parent": "turn",
+      "name": "写 turn/end · aborted",
+      "service": "Session",
+      "start": 1100,
+      "duration": 60,
+      "detail": "驱动使用信号携带的原因记录 aborted。已开步的输入不再是待退回的认领。本例绕过正常的 agent/turn-stopping 检查。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 101,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 158,
+          "end_line": 166
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "parent": "driver",
+      "name": "无新唤醒，驱动恢复 idle",
+      "service": "AgentLoop",
+      "start": 1160,
+      "duration": 40,
+      "detail": "kick 接收取消并恢复空闲。若活动结束前已暂存唤醒请求且仍有输入，驱动会再次启动。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "时间范围",
+      "items": [
+        "这是独立的示意场景，从空闲时收到 followup 到驱动恢复空闲。父项含子项，毫秒数不能与主图直接比较。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "没有可保留内容时",
+      "items": [
+        "已开始的流若没有非空文本或推理块，只写 assistant/attempt。若流尚未启动，驱动不会为它补造实时结束帧。",
+        "提交失败时，实时结束帧标记为 abandoned。只有成功提交后，结束帧才携带事件序号。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "取消发生得更早时",
+      "items": [
+        "未开步时发生异常或取消，驱动会尝试退回尚未清除的认领输入。默认 cancel 会清空收件箱，keepInbox 可保留它。",
+        "明确拒绝开步时，回合结果为 blocked，不走异常退回路径。"
+      ]
+    }
+  ]
+}

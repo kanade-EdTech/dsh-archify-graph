@@ -1,0 +1,568 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "每次请求如何从会话生成",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/request.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "步内快照"
+    },
+    {
+      "label": "决策与准备"
+    },
+    {
+      "label": "事件写入"
+    },
+    {
+      "label": "历史派生"
+    },
+    {
+      "label": "模型输入"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "sources",
+      "label": "提示注册表",
+      "sublabel": "分区、变量与工具",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 727,
+          "end_line": 749
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 784,
+          "end_line": 808
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 818,
+          "end_line": 836
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "selection",
+      "label": "模型与工具集",
+      "sublabel": "本步固定",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 301
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 635,
+          "end_line": 644
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "claim",
+      "label": "当前认领",
+      "sublabel": "可含步内消息",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ],
+      "href": "inbox.html"
+    },
+    {
+      "stage": 1,
+      "id": "assembly",
+      "label": "提示组装",
+      "sublabel": "指令与工具声明",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 828,
+          "end_line": 866
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "gate",
+      "label": "步前决策",
+      "sublabel": "放行或改写",
+      "type": "security",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "bind",
+      "label": "准备模型调用",
+      "sublabel": "每次重新绑定",
+      "type": "backend",
+      "detail": "沿用请求控制项。agent/request 不能更换模型、提供方或推理强度。仅 NO_ADAPTER 在此允许走未绑定的运行时分派。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 623,
+          "end_line": 655
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 968,
+          "end_line": 994
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "stop",
+      "label": "终止当前步准备",
+      "sublabel": "无本次输入提交",
+      "type": "backend",
+      "detail": "拒绝或空首步不写 step/start。调用准备期间取消时已经开步，但尚未提交本次系统与用户消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 353
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 448
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 638,
+          "end_line": 655
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "admit",
+      "label": "提交本次输入",
+      "sublabel": "刷新运行时上下文",
+      "type": "backend",
+      "detail": "首次提交放行消息，重试不重复写入普通用户输入。每次尝试刷新上下文，按需重建系统消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 870,
+          "end_line": 896
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "header",
+      "label": "规范化请求头",
+      "sublabel": "配置与工具声明",
+      "type": "backend",
+      "detail": "首次、恢复、配置变化或新序列需要记录请求头。工具名称变化可生成开发者消息，模型上下文字段变化时记录 request/context。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 669,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 696,
+          "end_line": 726
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "session",
+      "label": "会话日志",
+      "sublabel": "含先前消息与结果",
+      "type": "database",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 481,
+          "end_line": 494
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 261
+        }
+      ],
+      "href": "history.html"
+    },
+    {
+      "stage": 3,
+      "id": "history",
+      "label": "派生当前历史",
+      "sublabel": "消息与工具历史",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 564,
+          "end_line": 573
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        }
+      ],
+      "href": "history.html"
+    },
+    {
+      "stage": 4,
+      "id": "request",
+      "label": "冻结请求",
+      "sublabel": "GenerateOptions",
+      "type": "backend",
+      "detail": "包含消息、工具历史、可选工具声明、会话标识和仍可触发取消的信号。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        }
+      ],
+      "href": "attempt.html"
+    }
+  ],
+  "flows": [
+    {
+      "id": "sources-to-assembly",
+      "from": "sources",
+      "to": "assembly",
+      "label": "分区与声明",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 795,
+          "end_line": 808
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 828,
+          "end_line": 843
+        }
+      ]
+    },
+    {
+      "id": "selection-to-assembly",
+      "from": "selection",
+      "to": "assembly",
+      "label": "选择与快照",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 301
+        }
+      ]
+    },
+    {
+      "id": "claim-to-gate",
+      "from": "claim",
+      "to": "gate",
+      "label": "认领消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "assembly-to-gate",
+      "from": "assembly",
+      "to": "gate",
+      "label": "上下文候选",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "id": "gate-to-stop",
+      "from": "gate",
+      "to": "stop",
+      "label": "拒绝或首步空",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "id": "gate-to-bind",
+      "from": "gate",
+      "to": "bind",
+      "label": "开步后准备",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 353,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 438
+        }
+      ]
+    },
+    {
+      "id": "bind-to-stop",
+      "from": "bind",
+      "to": "stop",
+      "label": "准备时取消",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 638,
+          "end_line": 655
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 448
+        }
+      ]
+    },
+    {
+      "id": "gate-to-admit",
+      "from": "gate",
+      "to": "admit",
+      "label": "放行消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 315,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 450,
+          "end_line": 461
+        }
+      ]
+    },
+    {
+      "id": "assembly-to-admit",
+      "from": "assembly",
+      "to": "admit",
+      "label": "指令与上下文",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 449
+        }
+      ]
+    },
+    {
+      "id": "bind-to-admit",
+      "from": "bind",
+      "to": "admit",
+      "label": "准备完成",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 447
+        }
+      ]
+    },
+    {
+      "id": "bind-to-header",
+      "from": "bind",
+      "to": "header",
+      "label": "解析后配置",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 666,
+          "end_line": 674
+        }
+      ]
+    },
+    {
+      "id": "assembly-to-header",
+      "from": "assembly",
+      "to": "header",
+      "label": "工具声明",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 670,
+          "end_line": 674
+        }
+      ]
+    },
+    {
+      "id": "admit-to-session",
+      "from": "admit",
+      "to": "session",
+      "label": "系统与用户消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 464
+        }
+      ]
+    },
+    {
+      "id": "header-to-session",
+      "from": "header",
+      "to": "session",
+      "label": "按需记变更",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 679,
+          "end_line": 709
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 713,
+          "end_line": 727
+        }
+      ]
+    },
+    {
+      "id": "session-to-history",
+      "from": "session",
+      "to": "history",
+      "label": "当前有效序列",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 564,
+          "end_line": 573
+        }
+      ]
+    },
+    {
+      "id": "history-to-request",
+      "from": "history",
+      "to": "request",
+      "label": "消息与工具历史",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 745
+        }
+      ]
+    },
+    {
+      "id": "header-to-request",
+      "from": "header",
+      "to": "request",
+      "label": "配置与工具",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "重试复用什么",
+      "items": [
+        "同一步沿用选择、提示组装与工具快照。每次尝试重新准备调用，刷新上下文，读取当时的会话历史。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "写入顺序",
+      "items": [
+        "先写系统与用户消息，再按需记录请求头、工具变更和上下文。历史派生发生在这些写入之后。",
+        "请求头未变时仍可能因新请求序列写入一条记录。"
+      ]
+    }
+  ]
+}

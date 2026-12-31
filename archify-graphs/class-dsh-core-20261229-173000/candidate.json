@@ -1,0 +1,672 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Agent 创建、模型请求与工具执行",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-core.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "创建与释放",
+        "focus": [
+          "agent_registry",
+          "agent_factory",
+          "agent_loop",
+          "react_loop_agent",
+          "agent_handle",
+          "agent"
+        ],
+        "note": "默认工厂由 AgentLoop 注册。调用方通过句柄释放实例。"
+      },
+      {
+        "id": "focus_2",
+        "label": "一步中的依赖",
+        "focus": [
+          "react_loop_agent",
+          "system_prompt",
+          "tool_step",
+          "tools_service",
+          "tool_registry",
+          "llm_runtime"
+        ],
+        "note": "同一步复用工具声明，模型请求每次尝试重新准备。"
+      }
+    ],
+    "parentHref": "index.html"
+  },
+  "types": [
+    {
+      "id": "agent_registry",
+      "label": "AgentRegistry",
+      "kind": "class",
+      "sublabel": "ctx.agents · 工厂与活跃实例",
+      "detail": "创建、恢复和接管现有数据都通过已注册的工厂。注册表可查询活跃实例，释放句柄由启动调用方接收。",
+      "methods": [
+        {
+          "name": "setFactory",
+          "visibility": "public",
+          "parameters": "factory: AgentFactory",
+          "returns": "() => void"
+        },
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "options: CreateAgentOptions = {}",
+          "returns": "Promise<AgentHandle>"
+        },
+        {
+          "name": "resume",
+          "visibility": "public",
+          "parameters": "options: ResumeAgentOptions",
+          "returns": "Promise<AgentHandle>"
+        },
+        {
+          "name": "createFromData",
+          "visibility": "public",
+          "parameters": "data: SessionData, options: AgentStartOptions = {}",
+          "returns": "Promise<AgentHandle>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 207,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 338,
+          "end_line": 406
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 544,
+          "end_line": 553
+        }
+      ]
+    },
+    {
+      "id": "agent_factory",
+      "label": "AgentFactory",
+      "kind": "interface",
+      "sublabel": "启动协议",
+      "methods": [
+        {
+          "name": "start",
+          "visibility": "public",
+          "parameters": "ownerCtx: Context, request: AgentStartRequest",
+          "returns": "Promise<AgentHandle>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 129,
+          "end_line": 142
+        }
+      ]
+    },
+    {
+      "id": "agent_handle",
+      "label": "AgentHandle",
+      "kind": "interface",
+      "sublabel": "调用方持有的释放句柄",
+      "attributes": [
+        {
+          "name": "agent",
+          "visibility": "public",
+          "type": "Agent"
+        }
+      ],
+      "methods": [
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 123,
+          "end_line": 125
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "label": "Agent",
+      "kind": "interface",
+      "sublabel": "客户端与插件使用的接口",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "session",
+          "visibility": "public",
+          "type": "Session"
+        },
+        {
+          "name": "status",
+          "visibility": "public",
+          "type": "AgentStatus"
+        }
+      ],
+      "methods": [
+        {
+          "name": "send",
+          "visibility": "public",
+          "parameters": "message: UserMessage, target: InboxTarget, wakeup: boolean",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "whenIdle",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 230,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent/src/types.ts",
+          "line": 16,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "agent_loop",
+      "label": "AgentLoop",
+      "kind": "class",
+      "sublabel": "ctx.agentLoop · 默认驱动服务",
+      "attributes": [
+        {
+          "name": "factory",
+          "visibility": "private",
+          "type": "AgentFactory"
+        }
+      ],
+      "methods": [
+        {
+          "name": "[Service.init]",
+          "visibility": "protected",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 167,
+          "end_line": 200
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent",
+      "label": "ReactLoopAgent",
+      "kind": "class",
+      "sublabel": "回合与步骤的默认实现",
+      "attributes": [
+        {
+          "name": "model",
+          "visibility": "public",
+          "type": "AgentModel"
+        },
+        {
+          "name": "inbox",
+          "visibility": "public",
+          "type": "ReactLoopInbox"
+        },
+        {
+          "name": "phase",
+          "visibility": "private",
+          "type": "Phase"
+        }
+      ],
+      "methods": [
+        {
+          "name": "wake",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "cancel",
+          "visibility": "public",
+          "parameters": "cause: AgentCancelCause, options: CancelOptions = {}",
+          "returns": "void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "system_prompt",
+      "label": "SystemPrompt",
+      "kind": "class",
+      "sublabel": "ctx.systemPrompt · 组装模型输入",
+      "methods": [
+        {
+          "name": "assemble",
+          "visibility": "public",
+          "parameters": "context: AssembleContext = {}",
+          "returns": "Promise<PromptAssembly>"
+        },
+        {
+          "name": "refreshContext",
+          "visibility": "public",
+          "parameters": "assembly: PromptAssembly, context: AssembleContext = {}",
+          "returns": "PromptAssembly"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 503,
+          "end_line": 503
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 695,
+          "end_line": 727
+        }
+      ]
+    },
+    {
+      "id": "tool_registry",
+      "label": "ToolRegistry",
+      "kind": "interface",
+      "sublabel": "工具注册与查询接口",
+      "methods": [
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "name: string, scope?: ScopeKey",
+          "returns": "ToolDefinition | undefined",
+          "abstract": true
+        },
+        {
+          "name": "getAll",
+          "visibility": "public",
+          "parameters": "scope?: ScopeKey",
+          "returns": "readonly ToolDefinition[]",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 17,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "tools_service",
+      "label": "ToolsService",
+      "kind": "class",
+      "sublabel": "ctx.tools · 选择根注册表并执行批次",
+      "methods": [
+        {
+          "name": "setRoot",
+          "visibility": "public",
+          "parameters": "registry: ToolRegistry",
+          "returns": "() => void"
+        },
+        {
+          "name": "guard",
+          "visibility": "public",
+          "parameters": "guard: ToolGuard",
+          "returns": "() => void"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "input: ToolBatchInput",
+          "returns": "Promise<ToolBatchResult>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 107,
+          "end_line": 107
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 432,
+          "end_line": 432
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 580
+        }
+      ]
+    },
+    {
+      "id": "tool_step",
+      "label": "ToolStep",
+      "kind": "class",
+      "sublabel": "按实例截取一步的工具声明",
+      "attributes": [
+        {
+          "name": "declarations",
+          "visibility": "public",
+          "type": "readonly ToolDefinition[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "declares",
+          "visibility": "public",
+          "parameters": "definition: ToolDefinition",
+          "returns": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 15,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "llm_runtime",
+      "label": "LlmRuntime",
+      "kind": "class",
+      "sublabel": "ctx.llm · 选择适配器与分派请求",
+      "methods": [
+        {
+          "name": "prepareCall",
+          "visibility": "public",
+          "parameters": "config: LlmCallConfig, signal?: AbortSignal, configure?: ConfigureCall",
+          "returns": "Promise<PreparedLlmCall>"
+        },
+        {
+          "name": "stream",
+          "visibility": "public",
+          "parameters": "options: GenerateOptions",
+          "returns": "AsyncIterable<StreamChunk>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 344,
+          "end_line": 344
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 967
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1184,
+          "end_line": 1184
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "agent_registry__agent_factory",
+      "from": "agent_registry",
+      "to": "agent_factory",
+      "kind": "dependency",
+      "label": "已注册才调用 start",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 338,
+          "end_line": 365
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 374,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "agent_registry__agent_handle",
+      "from": "agent_registry",
+      "to": "agent_handle",
+      "kind": "dependency",
+      "label": "启动成功后返回",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 374,
+          "end_line": 412
+        }
+      ]
+    },
+    {
+      "id": "agent_handle__agent",
+      "from": "agent_handle",
+      "to": "agent",
+      "kind": "association",
+      "label": "持有实例",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 123,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__agent_factory",
+      "from": "agent_loop",
+      "to": "agent_factory",
+      "kind": "composition",
+      "label": "提供工厂对象",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 178,
+          "end_line": 184
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 207,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__react_loop_agent",
+      "from": "agent_loop",
+      "to": "react_loop_agent",
+      "kind": "dependency",
+      "label": "构造并管理释放",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 310,
+          "end_line": 336
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 267,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__agent",
+      "from": "react_loop_agent",
+      "to": "agent",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__tool_step",
+      "from": "react_loop_agent",
+      "to": "tool_step",
+      "kind": "dependency",
+      "label": "每步捕获一次",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 302
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__system_prompt",
+      "from": "react_loop_agent",
+      "to": "system_prompt",
+      "kind": "dependency",
+      "label": "组装并刷新上下文",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 307
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 443
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__llm_runtime",
+      "from": "react_loop_agent",
+      "to": "llm_runtime",
+      "kind": "dependency",
+      "label": "准备请求或直接取流",
+      "detail": "仅当准备阶段报告 NO_ADAPTER 时，驱动保留原配置，改从运行时的流入口调用。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 647,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 479
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__tools_service",
+      "from": "react_loop_agent",
+      "to": "tools_service",
+      "kind": "dependency",
+      "label": "未触顶且有工具调用",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 576,
+          "end_line": 607
+        }
+      ],
+      "detail": "若模型以 max-tokens 结束，驱动提交助手消息后结束本步。只有正常完成且存在工具调用时才执行批次。"
+    },
+    {
+      "id": "tools_service__system_prompt",
+      "from": "tools_service",
+      "to": "system_prompt",
+      "kind": "dependency",
+      "label": "注册声明提供函数",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 137,
+          "end_line": 148
+        }
+      ]
+    },
+    {
+      "id": "tools_service__tool_registry",
+      "from": "tools_service",
+      "to": "tool_registry",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 107,
+          "end_line": 107
+        }
+      ]
+    },
+    {
+      "id": "tool_step__tool_registry",
+      "from": "tool_step",
+      "to": "tool_registry",
+      "kind": "dependency",
+      "label": "读取可见定义",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 30,
+          "end_line": 32
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "启动条件",
+      "items": [
+        "没有工厂时启动失败。接管现有数据若在分派前被拒绝，注册表会尝试关闭数据。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "重试范围",
+      "items": [
+        "同一步保留模型选择和工具快照，每次尝试仍会刷新运行时上下文。"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "输出令牌上限",
+      "items": [
+        "以 max-tokens 结束时，即使消息含有工具调用，驱动也会跳过该批次。"
+      ]
+    }
+  ]
+}

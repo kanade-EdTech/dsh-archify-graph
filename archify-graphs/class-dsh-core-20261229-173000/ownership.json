@@ -1,0 +1,676 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Agent 工厂、会话与释放责任",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-ownership.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "谁负责关闭",
+        "focus": [
+          "agent_loop",
+          "agent_handle",
+          "agent_registry",
+          "agent_factory",
+          "factory_ownership",
+          "react_loop_agent"
+        ],
+        "note": "启动成功返回释放函数。工厂卸载也会回收仍受管的实例。"
+      },
+      {
+        "id": "focus_2",
+        "label": "数据从哪里来",
+        "focus": [
+          "agent_loop",
+          "store_iface",
+          "session_data_service",
+          "session_data"
+        ],
+        "note": "data 请求接管现有数据，跳过创建或写打开。"
+      }
+    ],
+    "parentHref": "dsh-class-core.html"
+  },
+  "types": [
+    {
+      "id": "agent_registry",
+      "label": "AgentRegistry",
+      "kind": "class",
+      "sublabel": "ctx.agents · 工厂与活跃实例",
+      "attributes": [
+        {
+          "name": "store",
+          "visibility": "private",
+          "type": "Map<SessionId, AgentEntry>"
+        },
+        {
+          "name": "factory",
+          "visibility": "private",
+          "type": "FactorySlot | undefined"
+        }
+      ],
+      "methods": [
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "id: SessionId",
+          "returns": "Agent | undefined"
+        },
+        {
+          "name": "enter",
+          "visibility": "public",
+          "parameters": "agent: Agent",
+          "returns": "() => void"
+        },
+        {
+          "name": "announce",
+          "visibility": "public",
+          "parameters": "agent: Agent, source: SessionStartSource, signal?: AbortSignal",
+          "returns": "Promise<void>"
+        },
+        {
+          "name": "turnBoundaryOf",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "TurnBoundaryProjection"
+        },
+        {
+          "name": "withInitiator<T>",
+          "visibility": "public",
+          "parameters": "agent: Agent, operation: () => T",
+          "returns": "T"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 207,
+          "end_line": 307
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 438,
+          "end_line": 515
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 544,
+          "end_line": 544
+        }
+      ]
+    },
+    {
+      "id": "agent_factory",
+      "label": "AgentFactory",
+      "kind": "interface",
+      "sublabel": "启动协议",
+      "methods": [
+        {
+          "name": "start",
+          "visibility": "public",
+          "parameters": "ownerCtx: Context, request: AgentStartRequest",
+          "returns": "Promise<AgentHandle>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 129,
+          "end_line": 142
+        }
+      ]
+    },
+    {
+      "id": "agent_handle",
+      "label": "AgentHandle",
+      "kind": "interface",
+      "sublabel": "调用方持有的释放句柄",
+      "attributes": [
+        {
+          "name": "agent",
+          "visibility": "public",
+          "type": "Agent"
+        }
+      ],
+      "methods": [
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 123,
+          "end_line": 125
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "label": "Agent",
+      "kind": "interface",
+      "sublabel": "客户端与插件使用的接口",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "session",
+          "visibility": "public",
+          "type": "Session"
+        },
+        {
+          "name": "ctx",
+          "visibility": "public",
+          "type": "Context"
+        }
+      ],
+      "methods": [
+        {
+          "name": "whenIdle",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 230,
+          "end_line": 256
+        },
+        {
+          "path": "packages/core/agent/src/types.ts",
+          "line": 16,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "agent_loop",
+      "label": "AgentLoop",
+      "kind": "class",
+      "sublabel": "ctx.agentLoop · 默认驱动服务",
+      "attributes": [
+        {
+          "name": "config",
+          "visibility": "public",
+          "type": "Config"
+        },
+        {
+          "name": "ownership",
+          "visibility": "private",
+          "type": "FactoryOwnership"
+        },
+        {
+          "name": "factory",
+          "visibility": "private",
+          "type": "AgentFactory"
+        }
+      ],
+      "methods": [
+        {
+          "name": "startAgent",
+          "visibility": "private",
+          "parameters": "ownerCtx: Context, request: AgentStartRequest",
+          "returns": "Promise<AgentHandle>"
+        },
+        {
+          "name": "initializeAgent",
+          "visibility": "private",
+          "parameters": "ownerCtx: Context, options: AgentInitializationOptions",
+          "returns": "Promise<AgentHandle>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 167,
+          "end_line": 223
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 445,
+          "end_line": 445
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent",
+      "label": "ReactLoopAgent",
+      "kind": "class",
+      "sublabel": "回合与步骤的默认实现",
+      "attributes": [
+        {
+          "name": "scope",
+          "visibility": "public",
+          "type": "Scope"
+        },
+        {
+          "name": "session",
+          "visibility": "public",
+          "type": "Session"
+        },
+        {
+          "name": "status",
+          "visibility": "public",
+          "type": "AgentStatus"
+        }
+      ],
+      "methods": [
+        {
+          "name": "cancel",
+          "visibility": "public",
+          "parameters": "cause: AgentCancelCause, options: CancelOptions = {}",
+          "returns": "void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "factory_ownership",
+      "label": "FactoryOwnership",
+      "kind": "class",
+      "sublabel": "跟踪启动任务与释放回调",
+      "attributes": [
+        {
+          "name": "signal",
+          "visibility": "public",
+          "type": "AbortSignal"
+        }
+      ],
+      "methods": [
+        {
+          "name": "isActive",
+          "visibility": "public",
+          "returns": "boolean"
+        },
+        {
+          "name": "track",
+          "visibility": "public",
+          "parameters": "dispose: () => Promise<void>",
+          "returns": "() => void"
+        },
+        {
+          "name": "trackWrapper",
+          "visibility": "public",
+          "parameters": "job: Promise<unknown>",
+          "returns": "void"
+        },
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 46,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "store_iface",
+      "label": "SessionStore",
+      "kind": "interface",
+      "sublabel": "ctx.sessions · 会话服务接口",
+      "methods": [
+        {
+          "name": "prepare",
+          "visibility": "public",
+          "parameters": "data: SessionData, options: SessionConstructionOptions",
+          "returns": "Session",
+          "abstract": true
+        },
+        {
+          "name": "enter",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "() => void",
+          "abstract": true
+        },
+        {
+          "name": "announce",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "void",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/augment.ts",
+          "line": 23,
+          "end_line": 23
+        },
+        {
+          "path": "packages/core/session/src/store.ts",
+          "line": 16,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "session_data_service",
+      "label": "SessionDataService",
+      "kind": "abstract",
+      "sublabel": "ctx.sessionData · 创建与打开",
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, options?: SessionDataCreateOptions",
+          "returns": "Promise<SessionData>"
+        },
+        {
+          "name": "open",
+          "visibility": "public",
+          "parameters": "id: SessionId, options: SessionDataWriteOptions",
+          "returns": "Promise<SessionData>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 399,
+          "end_line": 399
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 540,
+          "end_line": 540
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 626,
+          "end_line": 626
+        }
+      ]
+    },
+    {
+      "id": "session_data",
+      "label": "SessionData",
+      "kind": "interface",
+      "sublabel": "可写数据与关闭操作",
+      "methods": [
+        {
+          "name": "flush",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "close",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 239,
+          "end_line": 255
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "agent_registry__agent_factory",
+      "from": "agent_registry",
+      "to": "agent_factory",
+      "kind": "dependency",
+      "label": "已注册才调用 start",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 338,
+          "end_line": 365
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 374,
+          "end_line": 415
+        }
+      ]
+    },
+    {
+      "id": "agent_registry__agent_handle",
+      "from": "agent_registry",
+      "to": "agent_handle",
+      "kind": "dependency",
+      "label": "启动成功后返回",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 374,
+          "end_line": 412
+        }
+      ]
+    },
+    {
+      "id": "agent_handle__agent",
+      "from": "agent_handle",
+      "to": "agent",
+      "kind": "association",
+      "label": "持有实例",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 123,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__agent_factory",
+      "from": "agent_loop",
+      "to": "agent_factory",
+      "kind": "composition",
+      "label": "提供工厂对象",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 178,
+          "end_line": 184
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 207,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__react_loop_agent",
+      "from": "agent_loop",
+      "to": "react_loop_agent",
+      "kind": "dependency",
+      "label": "构造并管理释放",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 310,
+          "end_line": 336
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 267,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__agent",
+      "from": "react_loop_agent",
+      "to": "agent",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__agent_registry",
+      "from": "agent_loop",
+      "to": "agent_registry",
+      "kind": "dependency",
+      "label": "注册工厂并发布实例",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 200,
+          "end_line": 208
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 380,
+          "end_line": 391
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__factory_ownership",
+      "from": "agent_loop",
+      "to": "factory_ownership",
+      "kind": "composition",
+      "label": "跟踪启动和回收",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 178,
+          "end_line": 182
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 196,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 310,
+          "end_line": 310
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__session_data_service",
+      "from": "agent_loop",
+      "to": "session_data_service",
+      "kind": "dependency",
+      "label": "新建或恢复写入器",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 410,
+          "end_line": 434
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 445,
+          "end_line": 450
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__store_iface",
+      "from": "agent_loop",
+      "to": "store_iface",
+      "kind": "dependency",
+      "label": "准备后登记会话",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 445,
+          "end_line": 458
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 368,
+          "end_line": 387
+        }
+      ]
+    },
+    {
+      "id": "agent_loop__session_data",
+      "from": "agent_loop",
+      "to": "session_data",
+      "kind": "dependency",
+      "label": "接管后负责关闭",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 445,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 279,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "session_data_service__session_data",
+      "from": "session_data_service",
+      "to": "session_data",
+      "kind": "dependency",
+      "label": "创建或写打开",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 540,
+          "end_line": 564
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 614,
+          "end_line": 636
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "发布顺序",
+      "items": [
+        "刷新数据后先登记并公告会话，恢复收件箱，完成可选 setup 和提交，再登记并公告 Agent。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "初始化失败",
+      "items": [
+        "发布失败会取消驱动并保留队列。清理时等待空闲、释放作用域、关闭数据，再解除登记。"
+      ]
+    }
+  ]
+}

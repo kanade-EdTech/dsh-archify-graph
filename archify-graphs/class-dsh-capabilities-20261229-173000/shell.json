@@ -1,0 +1,537 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Bash 与 PowerShell 的命令执行",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-capabilities-20261229-173000/dsh-class-shell.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "命令与结果",
+        "focus": [
+          "shell_executor",
+          "shell_exec_request",
+          "shell_exec_spec",
+          "shell_execution"
+        ],
+        "note": "resolve 补齐选项，execute 接收规格，调用 result 等待最终结果。"
+      },
+      {
+        "id": "focus_2",
+        "label": "平台与隔离",
+        "focus": [
+          "shell_executor",
+          "local_bash",
+          "sandbox_bash",
+          "pwsh_local_executor",
+          "sandbox_pwsh_executor",
+          "sandbox_provider",
+          "subprocess_runtime"
+        ],
+        "note": "基础配置在 Windows 启用 PowerShell 沙箱实现，其他平台启用 Bash 沙箱实现。"
+      }
+    ],
+    "parentHref": "dsh-class-capabilities.html"
+  },
+  "types": [
+    {
+      "id": "shell_executor",
+      "label": "ShellExecutor",
+      "kind": "abstract",
+      "sublabel": "ctx.shell · 解析请求并执行",
+      "attributes": [
+        {
+          "name": "program",
+          "visibility": "public",
+          "type": "ShellProgram | undefined"
+        },
+        {
+          "name": "sandboxMode",
+          "visibility": "public",
+          "type": "SandboxMode | undefined"
+        }
+      ],
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec",
+          "abstract": true
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/shell/src/index.ts",
+          "line": 66,
+          "end_line": 104
+        }
+      ]
+    },
+    {
+      "id": "shell_exec_request",
+      "label": "ShellExecRequest",
+      "kind": "interface",
+      "sublabel": "调用方提供命令与选项",
+      "attributes": [
+        {
+          "name": "command",
+          "visibility": "public",
+          "type": "string"
+        },
+        {
+          "name": "workdir?",
+          "visibility": "public",
+          "type": "string | undefined"
+        },
+        {
+          "name": "timeoutMs?",
+          "visibility": "public",
+          "type": "number | undefined"
+        },
+        {
+          "name": "sandboxPolicy?",
+          "visibility": "public",
+          "type": "SandboxExecutionPolicy | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/shell/src/types.ts",
+          "line": 72,
+          "end_line": 114
+        }
+      ]
+    },
+    {
+      "id": "shell_exec_spec",
+      "label": "ShellExecSpec",
+      "kind": "interface",
+      "sublabel": "解析后的命令与执行限制",
+      "attributes": [
+        {
+          "name": "command",
+          "visibility": "public",
+          "type": "string"
+        },
+        {
+          "name": "workdir",
+          "visibility": "public",
+          "type": "string"
+        },
+        {
+          "name": "timeoutMs",
+          "visibility": "public",
+          "type": "number"
+        },
+        {
+          "name": "stdoutMaxBytes",
+          "visibility": "public",
+          "type": "number"
+        },
+        {
+          "name": "sandboxPolicy",
+          "visibility": "public",
+          "type": "SandboxExecutionPolicy | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/shell/src/types.ts",
+          "line": 122,
+          "end_line": 147
+        }
+      ]
+    },
+    {
+      "id": "shell_execution",
+      "label": "ShellExecution",
+      "kind": "interface",
+      "sublabel": "进程控制与最终结果",
+      "methods": [
+        {
+          "name": "result",
+          "visibility": "public",
+          "returns": "Promise<ShellRunResult>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/shell/src/types.ts",
+          "line": 237,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "local_bash",
+      "label": "LocalBashExecutor",
+      "kind": "class",
+      "sublabel": "Bash 命令与进程管理",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 97,
+          "end_line": 125
+        },
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 192,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "sandbox_bash",
+      "label": "SandboxBashExecutor",
+      "kind": "class",
+      "sublabel": "按策略包装 Bash 命令",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 289,
+          "end_line": 298
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "pwsh_local_executor",
+      "label": "PwshLocalExecutor",
+      "kind": "class",
+      "sublabel": "PowerShell 命令与进程管理",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "line": 115,
+          "end_line": 160
+        },
+        {
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "line": 228,
+          "end_line": 228
+        }
+      ]
+    },
+    {
+      "id": "sandbox_pwsh_executor",
+      "label": "SandboxPwshExecutor",
+      "kind": "class",
+      "sublabel": "按策略包装 PowerShell 命令",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: ShellExecRequest",
+          "returns": "ShellExecSpec"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "spec: ShellExecSpec",
+          "returns": "Promise<ShellExecution>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 289,
+          "end_line": 298
+        },
+        {
+          "path": "packages/shell/pwsh-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "subprocess_runtime",
+      "label": "SubprocessRuntime",
+      "kind": "abstract",
+      "sublabel": "ctx.subprocess · 进程与终端",
+      "methods": [
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "line": 124,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "sandbox_provider",
+      "label": "SandboxProvider",
+      "kind": "abstract",
+      "sublabel": "ctx.sandbox · 进程隔离接口",
+      "methods": [
+        {
+          "name": "confine",
+          "visibility": "public",
+          "parameters": "argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal",
+          "returns": "Promise<ConfinedArgv>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox/src/index.ts",
+          "line": 225,
+          "end_line": 243
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "local_bash__shell_executor",
+      "from": "local_bash",
+      "to": "shell_executor",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 97,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "sandbox_bash__local_bash",
+      "from": "sandbox_bash",
+      "to": "local_bash",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "local_bash__subprocess_runtime",
+      "from": "local_bash",
+      "to": "subprocess_runtime",
+      "kind": "dependency",
+      "label": "启动子进程",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 262,
+          "end_line": 266
+        }
+      ]
+    },
+    {
+      "id": "sandbox_bash__sandbox_provider",
+      "from": "sandbox_bash",
+      "to": "sandbox_provider",
+      "kind": "dependency",
+      "label": "受限模式包装命令",
+      "citations": [
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 89,
+          "end_line": 104
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 187,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "pwsh_local_executor__shell_executor",
+      "from": "pwsh_local_executor",
+      "to": "shell_executor",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "line": 115,
+          "end_line": 115
+        }
+      ]
+    },
+    {
+      "id": "sandbox_pwsh_executor__pwsh_local_executor",
+      "from": "sandbox_pwsh_executor",
+      "to": "pwsh_local_executor",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/shell/pwsh-sandbox/src/index.ts",
+          "line": 45,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "pwsh_local_executor__subprocess_runtime",
+      "from": "pwsh_local_executor",
+      "to": "subprocess_runtime",
+      "kind": "dependency",
+      "label": "启动子进程",
+      "citations": [
+        {
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "line": 298,
+          "end_line": 302
+        }
+      ]
+    },
+    {
+      "id": "sandbox_pwsh_executor__sandbox_provider",
+      "from": "sandbox_pwsh_executor",
+      "to": "sandbox_provider",
+      "kind": "dependency",
+      "label": "受限模式包装命令",
+      "citations": [
+        {
+          "path": "packages/shell/pwsh-sandbox/src/index.ts",
+          "line": 89,
+          "end_line": 104
+        },
+        {
+          "path": "packages/shell/pwsh-sandbox/src/index.ts",
+          "line": 187,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "shell_executor__shell_exec_request",
+      "from": "shell_executor",
+      "to": "shell_exec_request",
+      "kind": "dependency",
+      "label": "接收命令与选项",
+      "citations": [
+        {
+          "path": "packages/shell/shell/src/index.ts",
+          "line": 91,
+          "end_line": 96
+        }
+      ]
+    },
+    {
+      "id": "shell_executor__shell_exec_spec",
+      "from": "shell_executor",
+      "to": "shell_exec_spec",
+      "kind": "dependency",
+      "label": "解析并执行规格",
+      "citations": [
+        {
+          "path": "packages/shell/shell/src/index.ts",
+          "line": 95,
+          "end_line": 105
+        }
+      ]
+    },
+    {
+      "id": "shell_executor__shell_execution",
+      "from": "shell_executor",
+      "to": "shell_execution",
+      "kind": "dependency",
+      "label": "返回执行句柄",
+      "citations": [
+        {
+          "path": "packages/shell/shell/src/index.ts",
+          "line": 100,
+          "end_line": 105
+        },
+        {
+          "path": "packages/shell/shell/src/types.ts",
+          "line": 237,
+          "end_line": 249
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "受限模式",
+      "items": [
+        "未提供策略时，沙箱子类在 resolve 中查询策略。执行时先生成受限命令参数，再复用父类的进程管理。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "完全访问模式",
+      "items": [
+        "两种沙箱子类在 danger-full-access 下调用父类执行，不再请求隔离参数。"
+      ]
+    }
+  ]
+}

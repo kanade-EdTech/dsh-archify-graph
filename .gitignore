@@ -58,3 +58,6 @@ native/system/test/bin/
 /Heap.*.heapsnapshot
 /report.*.json
 /review-*.html
+
+# Local Archify review scratch artifacts (clean deliverables live in archify-graphs/).
+.archify/

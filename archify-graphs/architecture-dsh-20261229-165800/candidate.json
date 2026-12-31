@@ -1,0 +1,964 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "DeepSeek Harness 系统架构",
+    "subtitle": "以 dsh-base 为例 · 点击入口、Agent、工具或会话节点查看详图 · 按住 Alt 点击可查看源码依据",
+    "locale": "zh-CN",
+    "visual_preset": "signal-flow",
+    "output": "dsh-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "cli",
+      "type": "frontend",
+      "icon": "terminal",
+      "label": "dsh 命令行",
+      "sublabel": "web · headless · plugin",
+      "row": 0,
+      "col": 0,
+      "explanation": "命名 Profile 决定启动哪种应用。headless 提交任务、等待空闲并刷新会话。plugin 是管理命令。",
+      "sources": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        },
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 38
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 36
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "sdk_acp",
+      "type": "external",
+      "icon": "webhook",
+      "label": "SDK 与 ACP 客户端",
+      "sublabel": "两套独立的 stdio 协议",
+      "row": 1,
+      "col": 0,
+      "explanation": "TypeScript 和 Python SDK 默认启动 sdk。ACP 使用 acp，两者各有服务端和请求协议。",
+      "sources": [
+        {
+          "path": "packages/sdk/README.md",
+          "line": 12
+        },
+        {
+          "path": "packages/acp/acp/README.md",
+          "line": 1,
+          "end_line": 3
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 36,
+          "end_line": 40
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "desktop",
+      "type": "frontend",
+      "icon": "frontend",
+      "label": "Electron 桌面端",
+      "sublabel": "本地页面 · 专属 Host",
+      "row": 2,
+      "col": 0,
+      "explanation": "Electron 运行独立的 Desktop Host，使用保留的 desktop 配置。Node IPC 负责启动凭证、就绪与退出，页面沿用 Web RPC。",
+      "sources": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "line": 154
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "web_ui",
+      "type": "frontend",
+      "icon": "globe",
+      "label": "Web 客户端",
+      "sublabel": "浏览器 · 会话视图与插件",
+      "row": 3,
+      "col": 0,
+      "explanation": "浏览器提交提示并订阅会话。客户端请求初始历史、投影和当前输出基线，随后消费增量。",
+      "sources": [
+        {
+          "path": "packages/README.md",
+          "line": 83,
+          "end_line": 84
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 207,
+          "end_line": 226
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 268,
+          "end_line": 283
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "profile_boot",
+      "type": "backend",
+      "icon": "sync",
+      "label": "Profile 装配",
+      "sublabel": "Bundle → 配置补丁 → 插件树",
+      "row": 0,
+      "col": 1,
+      "explanation": "依次应用 Bundle、Profile、主目录与命令行补丁。后层按行替换配置。sdk-minimal 与 cua-mcp 使用独立插件树。",
+      "sources": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        },
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 9,
+          "end_line": 32
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "cordis_ctx",
+      "type": "backend",
+      "icon": "backend",
+      "label": "Cordis 上下文",
+      "sublabel": "服务注入 · 事件 · 可撤销注册",
+      "row": 1,
+      "col": 1,
+      "explanation": "应用、AgentLoop、会话、工具和模型适配器都是插件。插件卸载时撤销其注册。不同入口按配置使用同一套服务接口。",
+      "sources": [
+        {
+          "path": "docs/architecture.md",
+          "line": 7,
+          "end_line": 11
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 552,
+          "end_line": 574
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 190,
+          "end_line": 207
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "api_gateway",
+      "type": "security",
+      "icon": "gateway",
+      "label": "Web 接入与控制器",
+      "sublabel": "来源校验 · 身份认证 · Typert",
+      "row": 2,
+      "col": 1,
+      "explanation": "先校验连接来源与身份。网关验证参数，并在解析目标前对非 owner 执行资源授权。会话控制器随后调用 Agent。",
+      "sources": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 34,
+          "end_line": 43
+        },
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 784,
+          "end_line": 823
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 418
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "stream_bridge",
+      "type": "messagebus",
+      "icon": "queue",
+      "label": "会话订阅",
+      "sublabel": "session.follow · 快照与增量",
+      "row": 3,
+      "col": 1,
+      "explanation": "按会话 ID 订阅。首帧带历史和投影，开启 assistantStream 时还包含输出基线。增量经网关复用流返回。",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 32,
+          "end_line": 58
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 72,
+          "end_line": 77
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 207,
+          "end_line": 220
+        }
+      ],
+      "href": "dsh-access.html"
+    },
+    {
+      "id": "system_prompt",
+      "type": "backend",
+      "icon": "doc",
+      "label": "提示词与工具声明",
+      "sublabel": "上下文分段 · ToolStep 快照",
+      "row": 0,
+      "col": 2,
+      "explanation": "每步先固定模型选择和当前工具集合。重试复用这份装配，按次刷新运行时信息，压缩后按需重建系统消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 113,
+          "end_line": 117
+        }
+      ],
+      "href": "dsh-turn.html"
+    },
+    {
+      "id": "agent_loop",
+      "type": "backend",
+      "icon": "bot",
+      "label": "Agent 注册表与循环",
+      "sublabel": "收件箱 · Turn · Step · 重试",
+      "row": 1,
+      "col": 2,
+      "explanation": "应用通过 ctx.agents 创建或恢复 Agent。主循环认领输入，执行准入、请求、模型输出结算与工具调度。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 166,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 327,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 602
+        }
+      ],
+      "href": "dsh-turn.html"
+    },
+    {
+      "id": "tool_pipeline",
+      "type": "security",
+      "icon": "tool",
+      "label": "工具调度与策略",
+      "sublabel": "按需审批 · 守卫 · 结果处理",
+      "row": 2,
+      "col": 2,
+      "explanation": "正常路径依次经过预检、执行与后处理。策略拒绝会跳过工具体。参数错误等提前产生最终结果。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 418,
+          "end_line": 445
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 485
+        }
+      ],
+      "href": "dsh-tools.html"
+    },
+    {
+      "id": "session_store",
+      "type": "database",
+      "icon": "cache",
+      "label": "会话日志与投影",
+      "sublabel": "内存追加 · 模型历史 · 业务视图",
+      "row": 3,
+      "col": 2,
+      "explanation": "会话先提交内存事件，再通知观察者。模型历史由日志派生，业务投影按已提交事件更新。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 477,
+          "end_line": 498
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 579,
+          "end_line": 598
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 127,
+          "end_line": 133
+        }
+      ],
+      "href": "dsh-storage.html"
+    },
+    {
+      "id": "llm_seam",
+      "type": "backend",
+      "icon": "ai",
+      "label": "模型服务与适配器",
+      "sublabel": "DeepSeek · 按配置启用 Pi-AI",
+      "row": 0,
+      "col": 3,
+      "explanation": "ctx.llm 根据提供方和模型绑定调用。基础配置包含 API Key 和账号适配器，Pi-AI 需配置。 测试与演示还可使用回放插件。",
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 141,
+          "end_line": 152
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 581,
+          "end_line": 589
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 977
+        }
+      ],
+      "href": "dsh-turn.html"
+    },
+    {
+      "id": "exec_sandbox",
+      "type": "security",
+      "icon": "lock",
+      "label": "文件与进程执行",
+      "sublabel": "本地提供方 · 可选 POSIX SSH",
+      "row": 1,
+      "col": 3,
+      "explanation": "本地配置包含文件、子进程与沙箱服务。远端部署需配套提供方和辅助程序，Web 工作区视图另需适配。",
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 264,
+          "end_line": 296
+        },
+        {
+          "path": "packages/ssh/ssh/README.md",
+          "line": 12
+        },
+        {
+          "path": "docs/subsystems/ssh.md",
+          "line": 25,
+          "end_line": 27
+        }
+      ],
+      "href": "dsh-tools.html"
+    },
+    {
+      "id": "ext_ecosystem",
+      "type": "backend",
+      "icon": "brain",
+      "label": "扩展工具与协作",
+      "sublabel": "MCP · 子代理 · 团队任务",
+      "row": 2,
+      "col": 3,
+      "explanation": "MCP 客户端调用外部服务。子代理通过独立服务协作，根会话启用团队后还可共享任务板。",
+      "sources": [
+        {
+          "path": "packages/mcp/mcp-client/src/tools.ts",
+          "line": 219,
+          "end_line": 241
+        },
+        {
+          "path": "packages/subagent/tool-subagent-control/src/index.ts",
+          "line": 78,
+          "end_line": 86
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 141,
+          "end_line": 143
+        }
+      ],
+      "href": "dsh-tools.html"
+    },
+    {
+      "id": "durable_storage",
+      "type": "database",
+      "icon": "bucket",
+      "label": "持久化与检索",
+      "sublabel": "JSONL 日志 · SQLite 搜索索引",
+      "row": 3,
+      "col": 3,
+      "explanation": "基础配置中 JSONL 保存会话，SQLite 搜索索引可重建。附件另存。恢复时检查版本，只读打开不会发布新代。",
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 154,
+          "end_line": 185
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 630
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1688,
+          "end_line": 1704
+        }
+      ],
+      "href": "dsh-storage.html"
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "entry",
+      "kind": "region",
+      "label": "应用与客户端",
+      "wraps": [
+        "cli",
+        "sdk_acp",
+        "desktop",
+        "web_ui"
+      ]
+    },
+    {
+      "id": "mount",
+      "kind": "region",
+      "label": "启动与装配",
+      "wraps": [
+        "profile_boot",
+        "cordis_ctx"
+      ]
+    },
+    {
+      "id": "api",
+      "kind": "security-group",
+      "label": "Web Host",
+      "wraps": [
+        "api_gateway",
+        "stream_bridge"
+      ]
+    },
+    {
+      "id": "core",
+      "kind": "region",
+      "label": "Agent 与会话",
+      "wraps": [
+        "system_prompt",
+        "agent_loop",
+        "tool_pipeline",
+        "session_store"
+      ]
+    },
+    {
+      "id": "impl",
+      "kind": "region",
+      "label": "按配置装载的服务",
+      "wraps": [
+        "llm_seam",
+        "exec_sandbox",
+        "ext_ecosystem",
+        "durable_storage"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "cli-profile_boot",
+      "from": "cli",
+      "to": "profile_boot",
+      "label": "选择配置",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        }
+      ]
+    },
+    {
+      "id": "sdk_acp-profile_boot",
+      "from": "sdk_acp",
+      "to": "profile_boot",
+      "label": "sdk 或 acp",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 10,
+          "end_line": 25
+        },
+        {
+          "path": "packages/sdk/README.md",
+          "line": 12
+        },
+        {
+          "path": "packages/acp/acp/README.md",
+          "line": 1,
+          "end_line": 3
+        }
+      ]
+    },
+    {
+      "id": "desktop-api_gateway",
+      "from": "desktop",
+      "to": "api_gateway",
+      "label": "认证 HTTP / WS",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        }
+      ]
+    },
+    {
+      "id": "web_ui-api_gateway",
+      "from": "web_ui",
+      "to": "api_gateway",
+      "label": "提交与订阅",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 34
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 214,
+          "end_line": 220
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 268,
+          "end_line": 283
+        }
+      ]
+    },
+    {
+      "id": "profile_boot-cordis_ctx",
+      "from": "profile_boot",
+      "to": "cordis_ctx",
+      "label": "挂载插件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        },
+        {
+          "path": "docs/architecture.md",
+          "line": 7,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "id": "cordis_ctx-agent_loop",
+      "from": "cordis_ctx",
+      "to": "agent_loop",
+      "label": "挂载循环工厂",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 190,
+          "end_line": 207
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 571,
+          "end_line": 574
+        }
+      ],
+      "detail": "Cordis 挂载 AgentLoop 插件。插件在 ctx.agents 注册工厂，应用通过注册表创建或恢复实例。"
+    },
+    {
+      "id": "cordis_ctx-api_gateway",
+      "from": "cordis_ctx",
+      "to": "api_gateway",
+      "label": "Web 配置",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/bundle/web-app/cordis.patch.yml",
+          "line": 132,
+          "end_line": 137
+        },
+        {
+          "path": "packages/bundle/web-app/cordis.patch.yml",
+          "line": 264,
+          "end_line": 287
+        },
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 14,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "api_gateway-agent_loop",
+      "from": "api_gateway",
+      "to": "agent_loop",
+      "label": "授权后投递",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 784,
+          "end_line": 812
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 418
+        }
+      ]
+    },
+    {
+      "id": "agent_loop-system_prompt",
+      "from": "agent_loop",
+      "to": "system_prompt",
+      "label": "按步装配",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "agent_loop-llm_seam",
+      "from": "agent_loop",
+      "to": "llm_seam",
+      "label": "发起请求",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 633,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 473,
+          "end_line": 485
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1189,
+          "end_line": 1199
+        }
+      ]
+    },
+    {
+      "id": "llm_seam-agent_loop",
+      "from": "llm_seam",
+      "to": "agent_loop",
+      "label": "流式响应",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 497
+        },
+        {
+          "path": "packages/test-support/README.md",
+          "line": 12,
+          "end_line": 12
+        }
+      ],
+      "detail": "AgentLoop 消费返回的分片。测试或演示可使用回放适配器复现录制的输出。"
+    },
+    {
+      "id": "agent_loop-tool_pipeline",
+      "from": "agent_loop",
+      "to": "tool_pipeline",
+      "label": "有工具调用",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "tool_pipeline-exec_sandbox",
+      "from": "tool_pipeline",
+      "to": "exec_sandbox",
+      "label": "文件或命令",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "line": 617,
+          "end_line": 629
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 179,
+          "end_line": 189
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 576,
+          "end_line": 579
+        }
+      ],
+      "detail": "以 Bash 为例，执行器按策略处理命令，再通过子进程服务启动。"
+    },
+    {
+      "id": "tool_pipeline-ext_ecosystem",
+      "from": "tool_pipeline",
+      "to": "ext_ecosystem",
+      "label": "按工具分派",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/mcp/mcp-client/src/tools.ts",
+          "line": 219,
+          "end_line": 241
+        },
+        {
+          "path": "packages/subagent/tool-subagent-control/src/index.ts",
+          "line": 78,
+          "end_line": 86
+        },
+        {
+          "path": "packages/subagent/tool-subagent/src/index.ts",
+          "line": 342,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "id": "tool_pipeline-session_store",
+      "from": "tool_pipeline",
+      "to": "session_store",
+      "label": "调用与结果",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "id": "agent_loop-session_store",
+      "from": "agent_loop",
+      "to": "session_store",
+      "label": "追加事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 587
+        }
+      ]
+    },
+    {
+      "id": "session_store-agent_loop",
+      "from": "session_store",
+      "to": "agent_loop",
+      "label": "派生历史",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 745
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 579,
+          "end_line": 598
+        }
+      ]
+    },
+    {
+      "id": "agent_loop-stream_bridge",
+      "from": "agent_loop",
+      "to": "stream_bridge",
+      "label": "可选实时帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 471,
+          "end_line": 486
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 67,
+          "end_line": 77
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 36,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "session_store-stream_bridge",
+      "from": "session_store",
+      "to": "stream_bridge",
+      "label": "已提交事件",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 487,
+          "end_line": 496
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 35,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "stream_bridge-web_ui",
+      "from": "stream_bridge",
+      "to": "web_ui",
+      "label": "快照与增量",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 47,
+          "end_line": 76
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 207,
+          "end_line": 226
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 34
+        }
+      ],
+      "detail": "通过网关逻辑流传输。桌面内嵌页面也使用这套订阅机制。"
+    },
+    {
+      "id": "session_store-durable_storage",
+      "from": "session_store",
+      "to": "durable_storage",
+      "label": "排队写入",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 630
+        }
+      ]
+    },
+    {
+      "id": "durable_storage-session_store",
+      "from": "durable_storage",
+      "to": "session_store",
+      "label": "恢复时读回",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 63,
+          "end_line": 84
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 242,
+          "end_line": 280
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 430,
+          "end_line": 435
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "从入口看一次请求",
+      "items": [
+        "Web 和桌面页面经 Host 控制器投递。Headless、SDK 和 ACP 由各自的插件调用 Agent 服务。",
+        "点击入口或网关查看身份校验、拒绝路径和订阅返回。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "从模型看一次执行",
+      "items": [
+        "先记录已接纳的输入，再从日志派生模型历史。首步被拒绝时，本轮可以没有模型请求。",
+        "工具调用可能触发下一步。审批取决于策略，沙箱取决于执行方式。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "从日志看一次恢复",
+      "items": [
+        "紫色虚线表示流或事件，红色虚线表示权限与隔离检查。实时分片在结算后才随助手消息或尝试记录写入日志。",
+        "内存提交后，写入器异步保存事件。需要确认写入的调用方须等待刷新成功。"
+      ]
+    }
+  ]
+}

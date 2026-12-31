@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek Harness · Archify 全景交互图谱</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f4f6fa;
+  --panel:#ffffff;
+  --panel-soft:#f8fafc;
+  --ink:#13243b;
+  --muted:#4d6178;
+  --line:#d5e0ea;
+  --line-soft:#e6edf3;
+  --accent:#066a75;
+  --accent-bg:#e5f3f5;
+  --blue:#195fa2;
+  --teal:#007367;
+  --purple:#6740a8;
+  --amber:#a85c00;
+  --rose:#a62d47;
+  --slate:#3d546e;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0c1320;
+    --panel:#131d2e;
+    --panel-soft:#182438;
+    --ink:#ebf2fc;
+    --muted:#aebed4;
+    --line:#2b3a52;
+    --line-soft:#202d42;
+    --accent:#5ad0e2;
+    --accent-bg:#14303a;
+    --blue:#72b0f0;
+    --teal:#4cc9b8;
+    --purple:#bfa2f7;
+    --amber:#f0b25c;
+    --rose:#f08196;
+    --slate:#9bb2cc;
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:15px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+main{width:min(1240px,94vw);margin:0 auto;padding:38px 0 64px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+  padding-bottom:22px;
+  border-bottom:1px solid var(--line);
+}
+.eyebrow{
+  font:600 12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.08em;
+  color:var(--accent);
+  text-transform:uppercase;
+}
+h1{margin:6px 0 0;font-size:clamp(26px,3.2vw,36px);line-height:1.25;letter-spacing:-.02em}
+.subtitle{margin:10px 0 0;color:var(--muted);max-width:72ch}
+.header-links{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.header-links a{
+  padding:7px 13px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--panel);
+  color:var(--ink);
+  font-weight:500;
+}
+.header-links a:hover{border-color:var(--accent);text-decoration:none}
+.stats{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  margin:22px 0 26px;
+}
+.stat{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:11px;
+  padding:14px 16px;
+}
+.stat strong{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.toolbar{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  flex-wrap:wrap;
+  margin:0 0 22px;
+}
+.toolbar input{
+  flex:1 1 280px;
+  min-width:0;
+  font:inherit;
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:9px;
+  padding:9px 14px;
+}
+.toolbar small{color:var(--muted);font-size:13px}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:18px;
+}
+.card{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-top:4px solid var(--tone,var(--accent));
+  border-radius:13px;
+  padding:18px 20px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.card.wide{grid-column:1 / -1}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.card-tag{
+  display:inline-block;
+  font:600 12px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.05em;
+  color:var(--tone,var(--accent));
+  text-transform:uppercase;
+}
+.card h2{margin:4px 0 0;font-size:20px;line-height:1.3}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.badge{
+  flex:0 0 auto;
+  font:600 12px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+  padding:4px 9px;
+  border-radius:999px;
+  background:var(--panel-soft);
+  border:1px solid var(--line);
+  color:var(--muted);
+  white-space:nowrap;
+}
+.primary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:11px 14px;
+  background:var(--panel-soft);
+  border:1px solid var(--line);
+  border-radius:9px;
+  color:var(--ink);
+  font-weight:600;
+  font-size:14px;
+}
+.primary:hover{border-color:var(--tone,var(--accent));text-decoration:none}
+.primary span{color:var(--tone,var(--accent));font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.links{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.links a{
+  font-size:13px;
+  padding:5px 10px;
+  border-radius:7px;
+  border:1px solid var(--line-soft);
+  background:var(--panel-soft);
+  color:var(--ink);
+}
+.links a:hover{border-color:var(--tone,var(--accent));text-decoration:none}
+.links a.audit{color:var(--muted);border-style:dashed}
+.subgroups{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+.subgroup{
+  padding:10px 12px;
+  border:1px solid var(--line-soft);
+  border-radius:9px;
+  background:var(--panel-soft);
+}
+.subgroup h3{
+  margin:0 0 8px;
+  font-size:12px;
+  letter-spacing:.04em;
+  color:var(--muted);
+  font-weight:600;
+}
+.subgroup .links{gap:6px}
+.subgroup .links a{background:var(--panel);font-size:12.5px;padding:4px 9px}
+footer{
+  margin-top:34px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+  color:var(--muted);
+  font-size:13px;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}
+.hidden{display:none!important}
+@media(max-width:960px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid{grid-template-columns:1fr}
+  .subgroups{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  main{padding:24px 0 48px}
+  .stats{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">DeepSeek Harness · Archify Interactive Atlas · a27af8b272</div>
+      <h1>DeepSeek Harness 全景交互图谱</h1>
+      <p class="subtitle">涵盖 10 类 Archify 交互式图表、13 个专题目录与 62 个主/分图页面，逐项核对固定提交 <code>a27af8b2726eccfcbdbffc1c79b5100248bb81bc</code>。点击节点或连线可查看对应源码引用。</p>
+    </div>
+    <nav class="header-links" aria-label="仓库导航">
+      <a href="../README.md">仓库说明</a>
+      <a href="README.md">目录说明</a>
+      <a href="https://github.com/deepseek-ai/deepseek-harness/tree/a27af8b2726eccfcbdbffc1c79b5100248bb81bc" target="_blank" rel="noopener">核对提交 ↗</a>
+    </nav>
+  </header>
+
+  <section class="stats" aria-label="图谱统计">
+    <div class="stat"><strong>10</strong><span>图表类型</span></div>
+    <div class="stat"><strong>13</strong><span>专题目录</span></div>
+    <div class="stat"><strong>62</strong><span>交互图与索引页</span></div>
+    <div class="stat"><strong>a27af8b272</strong><span>核对基准提交</span></div>
+  </section>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="筛选专题、图名或主题，如 数据流、SQLite、类图、审批、时间线…" aria-label="筛选图表专题">
+    <small id="count" aria-live="polite">显示 10 / 10 类图谱</small>
+  </div>
+
+  <section class="grid" id="cards">
+    <article class="card" style="--tone:var(--blue)" data-search="系统架构 architecture 接入 网关 cordis 插件 turn tools storage 审批 会话存储">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">01 · Architecture</span>
+          <h2>系统架构图</h2>
+        </div>
+        <span class="badge">5 张 HTML</span>
+      </div>
+      <p>覆盖应用入口、Cordis 插件装配、Agent 单轮执行、工具审批与执行环境、以及 JSONL/SQLite 会话存储边界。</p>
+      <a class="primary" href="architecture-dsh-20261229-165800/dsh-architecture.html">打开系统总览图 <span>↗</span></a>
+      <div class="links">
+        <a href="architecture-dsh-20261229-165800/dsh-access.html">01 应用启动与接入</a>
+        <a href="architecture-dsh-20261229-165800/dsh-turn.html">02 Agent 单轮对话</a>
+        <a href="architecture-dsh-20261229-165800/dsh-tools.html">03 工具调用与审批</a>
+        <a href="architecture-dsh-20261229-165800/dsh-storage.html">04 会话写入与恢复</a>
+        <a class="audit" href="architecture-dsh-20261229-165800/REVIEW.md">审查记录</a>
+        <a class="audit" href="architecture-dsh-20261229-165800/original/dsh-architecture.html">原图</a>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--teal)" data-search="工作流 workflow 执行流程 turn request tools 重试 落盘 工具批次">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">02 · Workflow</span>
+          <h2>Agent 执行工作流</h2>
+        </div>
+        <span class="badge">4 张 HTML</span>
+      </div>
+      <p>沿输入准入、模型请求重试与落盘、以及工具批次执行与恢复，拆解 AgentLoop 的关键决策分支。</p>
+      <a class="primary" href="workflow-dsh-20261229-171906/dsh-workflow.html">打开工作流总图 <span>↗</span></a>
+      <div class="links">
+        <a href="workflow-dsh-20261229-171906/dsh-turn.html">输入进入下一步/下一轮</a>
+        <a href="workflow-dsh-20261229-171906/dsh-request.html">模型请求重试与落盘</a>
+        <a href="workflow-dsh-20261229-171906/dsh-tools.html">工具批次执行与恢复</a>
+        <a class="audit" href="workflow-dsh-20261229-171906/original/dsh-workflow.html">原图</a>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--purple)" data-search="时序图 sequence 收件箱 inbox attempt batch recovery 审批 并发 取消 恢复">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">03 · Sequence</span>
+          <h2>核心交互时序图</h2>
+        </div>
+        <span class="badge">5 张 HTML</span>
+      </div>
+      <p>从单个 Agent 入队唤醒到回到空闲的完整时序，细化重试、流结算、并发工具提交和异常恢复顺序。</p>
+      <a class="primary" href="sequence-dsh-20261229-172500/dsh-sequence.html">打开时序总图 <span>↗</span></a>
+      <div class="links">
+        <a href="sequence-dsh-20261229-172500/dsh-turn.html">收件箱与换轮</a>
+        <a href="sequence-dsh-20261229-172500/dsh-attempt.html">请求重试与流结算</a>
+        <a href="sequence-dsh-20261229-172500/dsh-batch.html">工具审批与并发提交</a>
+        <a href="sequence-dsh-20261229-172500/dsh-recovery.html">取消与失败恢复</a>
+        <a class="audit" href="sequence-dsh-20261229-172500/REVIEW.md">核对记录</a>
+        <a class="audit" href="sequence-dsh-20261229-172500/original/dsh-sequence.html">原图</a>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--amber)" data-search="生命周期 lifecycle state 状态机 driver tail 未闭合 恢复 冷读 分叉">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">04 · Lifecycle</span>
+          <h2>Agent 轮次生命周期</h2>
+        </div>
+        <span class="badge">3 张 HTML</span>
+      </div>
+      <p>描绘单轮 <code>turn/end</code> 的五种终态、驱动唤醒/换轮/退出机制，以及未闭合日志的恢复、冷读与分叉。</p>
+      <a class="primary" href="lifecycle-dsh-20261229-172500/dsh-lifecycle.html">打开生命周期主图 <span>↗</span></a>
+      <div class="links">
+        <a href="lifecycle-dsh-20261229-172500/dsh-driver.html">驱动唤醒、换轮与退出</a>
+        <a href="lifecycle-dsh-20261229-172500/dsh-tail.html">未闭合轮次恢复与分叉</a>
+        <a class="audit" href="lifecycle-dsh-20261229-172500/REVIEW.md">核对记录</a>
+        <a class="audit" href="lifecycle-dsh-20261229-172500/original/dsh-lifecycle.html">原图</a>
+      </div>
+    </article>
+
+    <article class="card wide" style="--tone:var(--teal)" data-search="数据流 dataflow entry inbox request history attempt transport upload tools spill delegation storage recovery follow results 子代理 溢出 日志">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">05 · Dataflow</span>
+          <h2>端到端数据流图</h2>
+        </div>
+        <span class="badge">15 张 HTML · 180 节点 · 225 条流</span>
+      </div>
+      <p>沿一次任务追踪用户输入、事件日志、模型请求、DeepSeek 传输、工具溢出、子代理委派、落盘恢复与多端消费的完整数据流向。</p>
+      <a class="primary" href="dataflow-dsh-20261229-172500/dsh-dataflow.html">打开数据流总览图 <span>↗</span></a>
+      <div class="subgroups">
+        <div class="subgroup">
+          <h3>输入与请求生成</h3>
+          <div class="links">
+            <a href="dataflow-dsh-20261229-172500/entry.html">用户输入入口</a>
+            <a href="dataflow-dsh-20261229-172500/inbox.html">输入队列与步前决策</a>
+            <a href="dataflow-dsh-20261229-172500/request.html">请求生成</a>
+            <a href="dataflow-dsh-20261229-172500/history.html">事件日志→模型历史</a>
+          </div>
+        </div>
+        <div class="subgroup">
+          <h3>模型、工具与委派</h3>
+          <div class="links">
+            <a href="dataflow-dsh-20261229-172500/attempt.html">流式回复与重试</a>
+            <a href="dataflow-dsh-20261229-172500/transport.html">DeepSeek 传输流</a>
+            <a href="dataflow-dsh-20261229-172500/upload.html">可选日志上传</a>
+            <a href="dataflow-dsh-20261229-172500/tools.html">工具调用与补齐</a>
+            <a href="dataflow-dsh-20261229-172500/spill.html">工具结果溢出回读</a>
+            <a href="dataflow-dsh-20261229-172500/delegation.html">子代理委派与回传</a>
+          </div>
+        </div>
+        <div class="subgroup">
+          <h3>持久化与客户端消费</h3>
+          <div class="links">
+            <a href="dataflow-dsh-20261229-172500/storage.html">事件写入磁盘</a>
+            <a href="dataflow-dsh-20261229-172500/recovery.html">打开、恢复与派生</a>
+            <a href="dataflow-dsh-20261229-172500/follow.html">Web/桌面端重建</a>
+            <a href="dataflow-dsh-20261229-172500/results.html">CLI 与 SDK 返回</a>
+            <a class="audit" href="dataflow-dsh-20261229-172500/REVIEW.md">核对记录</a>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--rose)" data-search="实体关系 erd schema sqlite 核心数据模型 分段存储 冷归档 派生分析">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">06 · ERD / Schema</span>
+          <h2>实体关系与存储 Schema</h2>
+        </div>
+        <span class="badge">2 套 · 2 张 HTML</span>
+      </div>
+      <p>分别展示工作区与项目调度等核心数据模型，以及 SQLite 分段存储 Schema（v3）的拓扑、冷归档与派生表。</p>
+      <a class="primary" href="erd-dsh-core-schema-20261230-151800/dsh-core-schema.html">核心数据模型 ERD <span>↗</span></a>
+      <div class="links">
+        <a href="erd-dsh-session-sqlite-20261229-172500/dsh-session-sqlite-schema.html">会话分段存储 SQLite Schema（v3）</a>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--slate)" data-search="时间线 timeline 里程碑 演进 提交 版本 发布 历史 audit">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">07 · Timeline</span>
+          <h2>项目演进时间线</h2>
+        </div>
+        <span class="badge">1 张 HTML · 56 个里程碑</span>
+      </div>
+      <p>按北京时间（UTC+8）整理 2026-06-10 至 12-26 的 56 个里程碑、157 个关联提交与 66 条预发布版本记录。</p>
+      <a class="primary" href="timeline-dsh-20261230-151500/dsh-timeline.html">打开交互时间线 <span>↗</span></a>
+      <div class="links">
+        <a class="audit" href="timeline-dsh-20261230-151500/timeline-audit.md">时间线核对表</a>
+        <a class="audit" href="timeline-dsh-20261230-151500/review-1/original/dsh-timeline.html">原图</a>
+      </div>
+    </article>
+
+    <article class="card wide" style="--tone:var(--blue)" data-search="类图 class core session capabilities 源码索引 接口 实现 继承 投影 存储 模型 文件 shell ssh">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">08 · Class Diagrams</span>
+          <h2>核心类图与源码索引</h2>
+        </div>
+        <span class="badge">3 组 · 17 张类图 + 4 个索引页</span>
+      </div>
+      <p>覆盖 89 个核心类型及其协作关系，总索引另收录 1,283 处 TS 类、6,870 处接口与 36 处 Python 类声明，支持实时检索。</p>
+      <a class="primary" href="class-index.html">打开项目类图与源码总索引 <span>↗</span></a>
+      <div class="subgroups">
+        <div class="subgroup">
+          <h3>01 · Agent 与工具</h3>
+          <div class="links">
+            <a href="class-dsh-core-20261229-173000/index.html">分组索引</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-core.html">总览</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-api.html">会话 API</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-ownership.html">工厂与释放</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-agent.html">Agent 接口</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-step.html">单步与尝试</a>
+            <a href="class-dsh-core-20261229-173000/dsh-class-tools.html">工具注册</a>
+          </div>
+        </div>
+        <div class="subgroup">
+          <h3>02 · 会话与存储</h3>
+          <div class="links">
+            <a href="class-dsh-session-20261229-173000/index.html">分组索引</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-session.html">总览</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-log.html">事件与历史</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-data.html">数据句柄</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-arrays.html">数据继承</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-projections.html">投影发布</a>
+            <a href="class-dsh-session-20261229-173000/dsh-class-storage.html">JSONL/SQLite</a>
+          </div>
+        </div>
+        <div class="subgroup">
+          <h3>03 · 模型与执行环境</h3>
+          <div class="links">
+            <a href="class-dsh-capabilities-20261229-173000/index.html">分组索引</a>
+            <a href="class-dsh-capabilities-20261229-173000/dsh-class-capabilities.html">总览</a>
+            <a href="class-dsh-capabilities-20261229-173000/dsh-class-llm.html">LLM 适配器</a>
+            <a href="class-dsh-capabilities-20261229-173000/dsh-class-files.html">文件系统</a>
+            <a href="class-dsh-capabilities-20261229-173000/dsh-class-shell.html">Shell 执行</a>
+            <a href="class-dsh-capabilities-20261229-173000/dsh-class-providers.html">本地与 SSH</a>
+            <a class="audit" href="class-review.md">审查记录</a>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--purple)" data-search="结构树 tree 文件树 packages vendor apps 仓库目录 搜索">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">09 · Repo Tree</span>
+          <h2>项目结构树与完整文件树</h2>
+        </div>
+        <span class="badge">2 张 HTML · 608 节点 / 30,330 条目</span>
+      </div>
+      <p>覆盖全部 14 个顶层目录、56 个 <code>packages/</code> 分组与 482 个 pnpm 子项目；完整文件树支持中文职责与路径检索。</p>
+      <a class="primary" href="tree-dsh-repo-20261230-151500/dsh-repo-tree.html">打开项目结构树 <span>↗</span></a>
+      <div class="links">
+        <a href="tree-dsh-repo-20261230-151500/files.html">检索完整文件树（30,330 条目）</a>
+        <a class="audit" href="tree-dsh-repo-20261230-151500/REVIEW.md">审查记录</a>
+      </div>
+    </article>
+
+    <article class="card" style="--tone:var(--amber)" data-search="瀑布图 waterfall 回合 溢出恢复 工具调用 取消 调度失败 stream-cancel tool-failure">
+      <div class="card-head">
+        <div>
+          <span class="card-tag">10 · Waterfall</span>
+          <h2>回合瀑布图（三种结局）</h2>
+        </div>
+        <span class="badge">3 张瀑布图 + 1 个导览页</span>
+      </div>
+      <p>以示意毫秒时间轴展示同一回合的三种结局：溢出恢复与并发工具调用、回答中取消、以及工具调度失败补齐。</p>
+      <a class="primary" href="waterfall-dsh-turn-20261230-151500/index.html">打开回合瀑布图导览 <span>↗</span></a>
+      <div class="links">
+        <a href="waterfall-dsh-turn-20261230-151500/dsh-turn-waterfall.html">溢出恢复与工具调用</a>
+        <a href="waterfall-dsh-turn-20261230-151500/stream-cancel.html">回答过程中取消</a>
+        <a href="waterfall-dsh-turn-20261230-151500/tool-failure.html">工具调度失败</a>
+        <a class="audit" href="waterfall-dsh-turn-20261230-151500/original/dsh-turn-waterfall.html">原图</a>
+      </div>
+    </article>
+  </section>
+
+  <footer>
+    <span>所有 HTML 图表均为独立离线单页（无外部 CDN 依赖），保持当前目录层级即可完整互跳。</span>
+    <span>基于 <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noopener">deepseek-ai/deepseek-harness</a>（MIT License）</span>
+  </footer>
+</main>
+<script>
+const input = document.getElementById('q');
+const cards = [...document.querySelectorAll('.card')];
+const count = document.getElementById('count');
+function filter(){
+  const term = input.value.trim().toLowerCase();
+  let visible = 0;
+  for (const card of cards) {
+    const text = (card.dataset.search + ' ' + card.textContent).toLowerCase();
+    const match = !term || text.includes(term);
+    card.classList.toggle('hidden', !match);
+    if (match) visible++;
+  }
+  count.textContent = `显示 ${visible} / ${cards.length} 类图谱`;
+}
+input.addEventListener('input', filter);
+</script>
+</body>
+</html>

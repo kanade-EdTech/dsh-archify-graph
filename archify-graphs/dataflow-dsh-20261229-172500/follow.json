@@ -1,0 +1,621 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Web 与桌面端如何重建会话",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/follow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "主机数据"
+    },
+    {
+      "label": "读取与监听"
+    },
+    {
+      "label": "远程订阅"
+    },
+    {
+      "label": "客户端合并"
+    },
+    {
+      "label": "可见结果"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "live",
+      "stage": 0,
+      "type": "messagebus",
+      "label": "助手实时帧",
+      "sublabel": "进程内通知",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 475
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 51,
+          "end_line": 71
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 80,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "stage": 0,
+      "type": "database",
+      "label": "会话事件日志",
+      "sublabel": "按序追加",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 490,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 586
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 483,
+          "end_line": 495
+        }
+      ]
+    },
+    {
+      "id": "frames",
+      "stage": 1,
+      "type": "backend",
+      "label": "助手流监听器",
+      "sublabel": "累积状态与队列",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 16,
+          "end_line": 26
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 69,
+          "end_line": 76
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 85,
+          "end_line": 96
+        }
+      ],
+      "detail": "每个会话维护助手流快照，每条连接按到达序号过滤快照已经覆盖的帧。"
+    },
+    {
+      "id": "history",
+      "stage": 1,
+      "type": "backend",
+      "label": "历史与增量",
+      "sublabel": "只读观察与监听",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 170,
+          "end_line": 179
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 37,
+          "end_line": 50
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 35,
+          "end_line": 53
+        }
+      ],
+      "detail": "先绑定监听器再读历史。事件游标过滤重复记录。"
+    },
+    {
+      "id": "projection",
+      "stage": 1,
+      "type": "backend",
+      "label": "会话投影",
+      "sublabel": "按事件更新",
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 407,
+          "end_line": 411
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 62,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "follow",
+      "stage": 2,
+      "type": "messagebus",
+      "label": "会话订阅",
+      "sublabel": "session.follow",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 32,
+          "end_line": 58
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 62,
+          "end_line": 76
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 457,
+          "end_line": 458
+        }
+      ],
+      "detail": "先发送带历史页、投影和可选助手状态的快照，再发送未覆盖的队列项。客户端主动请求助手帧与激活。"
+    },
+    {
+      "id": "control",
+      "stage": 2,
+      "type": "messagebus",
+      "label": "控制订阅",
+      "sublabel": "session.control",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 21,
+          "end_line": 30
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 42,
+          "end_line": 52
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 55,
+          "end_line": 76
+        }
+      ],
+      "detail": "每次打开先发送主机已加载会话的投影基线，再发送变更。"
+    },
+    {
+      "id": "merge",
+      "stage": 3,
+      "type": "backend",
+      "label": "会话窗口",
+      "sublabel": "按尝试匹配结果",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 796,
+          "end_line": 816
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+          "line": 109,
+          "end_line": 120
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+          "line": 170,
+          "end_line": 194
+        }
+      ],
+      "detail": "匹配到实时尝试时暂存已提交的助手事件，收到结束帧后核对序号和事件类型。"
+    },
+    {
+      "id": "store",
+      "stage": 3,
+      "type": "backend",
+      "label": "投影缓存",
+      "sublabel": "每个键独立比较",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/manager.ts",
+          "line": 611,
+          "end_line": 630
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/projection-store.ts",
+          "line": 118,
+          "end_line": 124
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/projection-store.ts",
+          "line": 155,
+          "end_line": 171
+        }
+      ]
+    },
+    {
+      "id": "restart",
+      "stage": 4,
+      "type": "backend",
+      "label": "重开订阅",
+      "sublabel": "获取新快照",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 865,
+          "end_line": 871
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 214,
+          "end_line": 240
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 223,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "feed",
+      "stage": 4,
+      "type": "frontend",
+      "label": "对话事件流",
+      "sublabel": "临时块与最终记录",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 843,
+          "end_line": 845
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 873,
+          "end_line": 891
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "stage": 4,
+      "type": "frontend",
+      "label": "会话列表",
+      "sublabel": "标题与列表状态",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/manager.ts",
+          "line": 755,
+          "end_line": 769
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "live-to-frames",
+      "from": "live",
+      "to": "frames",
+      "label": "开始、分块、结束",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 475
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 17,
+          "end_line": 24
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 69,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "log-to-history",
+      "from": "log",
+      "to": "history",
+      "label": "历史与事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 170,
+          "end_line": 179
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 37,
+          "end_line": 50
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 41,
+          "end_line": 53
+        }
+      ]
+    },
+    {
+      "id": "log-to-projection",
+      "from": "log",
+      "to": "projection",
+      "label": "已提交事件",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 407,
+          "end_line": 411
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        }
+      ]
+    },
+    {
+      "id": "frames-to-follow",
+      "from": "frames",
+      "to": "follow",
+      "label": "按需附加帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 37,
+          "end_line": 40
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 54,
+          "end_line": 58
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 85,
+          "end_line": 96
+        }
+      ]
+    },
+    {
+      "id": "history-to-follow",
+      "from": "history",
+      "to": "follow",
+      "label": "历史页与增量",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 35,
+          "end_line": 53
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 75,
+          "end_line": 76
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 110,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "projection-to-follow",
+      "from": "projection",
+      "to": "follow",
+      "label": "会话投影快照",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 175,
+          "end_line": 179
+        },
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 238,
+          "end_line": 242
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 41,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "projection-to-control",
+      "from": "projection",
+      "to": "control",
+      "label": "基线与变更",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 21,
+          "end_line": 30
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 42,
+          "end_line": 48
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 62,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "follow-to-merge",
+      "from": "follow",
+      "to": "merge",
+      "label": "快照与增量",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 214,
+          "end_line": 255
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 796,
+          "end_line": 816
+        },
+        {
+          "path": "packages/api/gateway/src/client/journal-stream.ts",
+          "line": 318,
+          "end_line": 343
+        }
+      ],
+      "detail": "客户端对日志记录检查连续性，检测到缺口时读历史页修复。助手帧另按 revision 检查。"
+    },
+    {
+      "id": "merge-to-restart",
+      "from": "merge",
+      "to": "restart",
+      "label": "帧序号不符",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+          "line": 143,
+          "end_line": 150
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+          "line": 170,
+          "end_line": 187
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 865,
+          "end_line": 871
+        }
+      ],
+      "detail": "匹配尝试的分块索引不连续，或结束帧指向的结果不匹配时，请求新的会话快照。"
+    },
+    {
+      "id": "merge-to-feed",
+      "from": "merge",
+      "to": "feed",
+      "label": "实时块与结果",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 843,
+          "end_line": 845
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 873,
+          "end_line": 891
+        }
+      ]
+    },
+    {
+      "id": "merge-to-store",
+      "from": "merge",
+      "to": "store",
+      "label": "首帧投影",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 798,
+          "end_line": 805
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/session.ts",
+          "line": 843,
+          "end_line": 845
+        }
+      ]
+    },
+    {
+      "id": "control-to-store",
+      "from": "control",
+      "to": "store",
+      "label": "基线与更新",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 123,
+          "end_line": 135
+        },
+        {
+          "path": "packages/api/session-controller/src/client/index.ts",
+          "line": 139,
+          "end_line": 150
+        },
+        {
+          "path": "packages/api/session-controller/src/client/sessions/manager.ts",
+          "line": 611,
+          "end_line": 630
+        }
+      ]
+    },
+    {
+      "id": "store-to-list",
+      "from": "store",
+      "to": "list",
+      "label": "标题与元数据",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/client/sessions/manager.ts",
+          "line": 755,
+          "end_line": 769
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "重连时重新取数",
+      "items": [
+        "会话订阅先安装监听器，再读取快照。日志游标与助手帧的到达序号分别排除重复数据。",
+        "连接更新时清理投影缓存，刷新列表并重开控制订阅。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两类缺口分开处理",
+      "items": [
+        "客户端发现事件序号缺口时调用 session.events 补页。助手分块索引不连续时重开会话订阅。",
+        "临时块只推给事件流。匹配到已提交的助手记录后，客户端依据结束帧处理最终结果。"
+      ]
+    }
+  ]
+}

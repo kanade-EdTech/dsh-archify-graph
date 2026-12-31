@@ -1,0 +1,955 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "DeepSeek Harness · Agent 轮次生命周期",
+    "locale": "zh-CN",
+    "output": ".archify/lifecycle-dsh-20261229-172500/dsh-lifecycle.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "happy_path",
+        "label": "单轮与续步",
+        "focus": [
+          "queued",
+          "pre_step",
+          "streaming",
+          "tools",
+          "stopping",
+          "closing",
+          "completed",
+          "limited"
+        ],
+        "note": "每次续步重新审查，只有新轮才再写 turn/start。"
+      },
+      {
+        "id": "retry_approval",
+        "label": "重发与审批",
+        "focus": [
+          "streaming",
+          "retrying",
+          "tools",
+          "awaiting_approval",
+          "recovering"
+        ],
+        "note": "重试产生新尝试，审批只裁决单次调用。"
+      },
+      {
+        "id": "early",
+        "label": "不开步的分支",
+        "focus": [
+          "pre_step",
+          "blocked",
+          "closing",
+          "completed",
+          "limited"
+        ],
+        "note": "拒绝优先。空首步退出，空续步仅在已有结束原因时直接关轮。"
+      },
+      {
+        "id": "recovery_exit",
+        "label": "异常与取消",
+        "focus": [
+          "pre_step",
+          "streaming",
+          "retrying",
+          "tools",
+          "stopping",
+          "recovering",
+          "aborted",
+          "failed"
+        ],
+        "note": "先按开步进度清理，再按本轮信号区分取消与失败。"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "id": "entry",
+      "label": "进入本轮"
+    },
+    {
+      "id": "step",
+      "label": "同一轮内"
+    },
+    {
+      "id": "end",
+      "label": "停轮判断"
+    },
+    {
+      "id": "recovery",
+      "label": "在线异常处理"
+    },
+    {
+      "id": "terminal",
+      "label": "turn/end 的原因"
+    }
+  ],
+  "mainPath": [
+    "queued",
+    "pre_step",
+    "streaming",
+    "stopping",
+    "closing",
+    "completed"
+  ],
+  "states": [
+    {
+      "id": "queued",
+      "type": "start",
+      "group": "entry",
+      "label": "开启一轮",
+      "sublabel": "turn/start",
+      "step": "01",
+      "icon": "queue",
+      "href": "dsh-driver.html",
+      "detail": "驱动先检查取消信号，再写 turn/start 并递增轮号。只有首步会取 next-turn。开轮写入抛错时报告 agent/error，尚未进入保证尝试写 turn/end 的区间。点击查看唤醒与换轮。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 320,
+          "end_line": 340
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 259
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 419,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "pre_step",
+      "type": "decision",
+      "group": "step",
+      "label": "审查本步",
+      "sublabel": "pre-step",
+      "step": "02",
+      "icon": "filter",
+      "detail": "先取全部 next-step，首步再取至多一条 next-turn。固定模型选择和 ToolStep，组装提示词，交给 agent/pre-step 裁决。空与否看裁决后的消息，默认还可附加运行上下文。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 195,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 335,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "id": "streaming",
+      "type": "active",
+      "group": "step",
+      "label": "模型请求",
+      "sublabel": "step/start 后",
+      "step": "03",
+      "icon": "bot",
+      "detail": "每次尝试重新准备请求、刷新上下文并分配新 attemptId。仅首试写入普通输入。流报告 error 或 aborted 时先记 assistant/attempt，再询问 agent/request-finish。未要求重试时，失败转为 LlmError，其余答复写 assistant/message。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 478
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 479,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 592
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "active",
+      "group": "step",
+      "label": "工具批次",
+      "sublabel": "有序提交",
+      "icon": "tool",
+      "detail": "先记 tool/call，再依次审查。并发安全的执行可重叠，排他调用等待并发池清空。按模型顺序提交结果。任一结果标记 concludesTurn 即可提出结束，额外上下文仍排入 next-step。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 69,
+          "end_line": 87
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 175
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 592,
+          "end_line": 607
+        }
+      ]
+    },
+    {
+      "id": "stopping",
+      "type": "decision",
+      "group": "end",
+      "label": "停轮检查",
+      "sublabel": "step/end",
+      "step": "04",
+      "icon": "eye",
+      "detail": "无工具或批次提出结束时，本步返回 completed。普通工具批次返回 null。若之前已达上限则保留 max-tokens。写 step/end 后检查信号，有结束原因且 next-step 为空才串行调用 agent/turn-stopping，再查信号和队列。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 389
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "type": "decision",
+      "group": "end",
+      "label": "确认轮次结果",
+      "sublabel": "按原因结算",
+      "step": "05",
+      "icon": "filter",
+      "href": "dsh-tail.html",
+      "detail": "已有结束原因且不再续步，按当前原因写 turn/end。成功后若任一队列有待办，驱动会重置控制器和步号，另开一轮。未闭合的历史日志另行处理，点击查看补写条件。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 345,
+          "end_line": 350
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "group": "terminal",
+      "label": "正常完成",
+      "sublabel": "completed",
+      "step": "06",
+      "icon": "success",
+      "detail": "正常结束且保留的原因为 completed。空首步也写 completed，但直接退出驱动，不走正常换轮检查。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 345,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "type": "neutral",
+      "group": "terminal",
+      "label": "前置拒绝",
+      "sublabel": "blocked",
+      "icon": "stop",
+      "detail": "任意拟议步骤均可被拒绝。本次不写 step/start，直接以 blocked 结束，覆盖先前的停轮原因。turn/end 清除认领，不走异常归还。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 338,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 105,
+          "end_line": 112
+        }
+      ]
+    },
+    {
+      "id": "retrying",
+      "type": "waiting",
+      "group": "step",
+      "label": "等待重发",
+      "sublabel": "beforeResend",
+      "icon": "sync",
+      "detail": "按需补记 assistant/attempt。等待可选回调前后都检查取消。重用本步模型选择、工具快照和装配，压缩后可重建系统消息，运行上下文仍可能更新。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 565
+        }
+      ]
+    },
+    {
+      "id": "awaiting_approval",
+      "type": "waiting",
+      "group": "step",
+      "label": "请求审批",
+      "sublabel": "单次调用",
+      "icon": "lock",
+      "detail": "允许一次后仍检查守卫。拒绝、无可用通道或单独取消审批会产生单项错误。若调用方同时取消，调度器等待已派发项结束并补记跳过项。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 313,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 596
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 193,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "recovering",
+      "type": "active",
+      "group": "recovery",
+      "label": "处理取消或异常",
+      "sublabel": "按进度清理",
+      "icon": "sync",
+      "detail": "step() 抛错时才尝试补齐未答的工具结果，再在 finally 中尝试写 step/end。开步前及关步后的异常不重复关步。按信号确定原因，再把未清除、未开步的认领去重放回 next-turn 队首。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 355,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 158,
+          "end_line": 180
+        }
+      ]
+    },
+    {
+      "id": "limited",
+      "type": "neutral",
+      "group": "terminal",
+      "label": "达到输出上限",
+      "sublabel": "max-tokens",
+      "icon": "stop",
+      "detail": "只有被采纳的 max-tokens 回复才计入。后续正常步骤无法覆盖该原因，后续拒绝、取消或异常仍可改变结局。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 568
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 365
+        }
+      ]
+    },
+    {
+      "id": "aborted",
+      "type": "neutral",
+      "group": "terminal",
+      "label": "本轮取消",
+      "sublabel": "aborted",
+      "icon": "stop",
+      "detail": "以本轮信号的取消原因为准。已启动且未结算的流若有非空白文本或推理块，则保留为 interrupted 助手消息并剔除工具块，否则记尝试。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 415
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 544
+        },
+        {
+          "path": "packages/llm/llm/src/assembler.ts",
+          "line": 162,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "group": "terminal",
+      "label": "本轮失败",
+      "sublabel": "error",
+      "icon": "failure",
+      "detail": "信号未取消时，LlmError 保留结构化失败，其他异常写为 UNKNOWN。先尝试归还认领并报告 agent/error，再在 finally 中尝试写 turn/end。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 268,
+          "end_line": 274
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 569
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t_wake",
+      "from": "queued",
+      "to": "pre_step",
+      "label": "首步",
+      "variant": "emphasis",
+      "detail": "本轮只写一次 turn/start，后续步骤直接返回审查。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 326,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "t_enter",
+      "from": "pre_step",
+      "to": "streaming",
+      "label": "开步",
+      "variant": "emphasis",
+      "detail": "enter 且有消息，或续步尚无结束原因。写 step/start 后认领即结清，请求准备失败也不归还。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 105,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "t_tool_calls",
+      "from": "streaming",
+      "to": "tools",
+      "label": "有调用且未达限",
+      "variant": "emphasis",
+      "detail": "采纳的答复未达上限且含工具调用。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "t_tools_conclude",
+      "from": "tools",
+      "to": "stopping",
+      "label": "批次返回",
+      "variant": "emphasis",
+      "detail": "concluded 为真时返回 completed，否则返回 null。两条路径都须关步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 382
+        }
+      ]
+    },
+    {
+      "id": "t_complete",
+      "from": "stopping",
+      "to": "closing",
+      "label": "可停",
+      "variant": "emphasis",
+      "detail": "有结束原因，且停轮钩子返回后 next-step 仍为空。next-turn 留待关轮后处理。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 388
+        }
+      ]
+    },
+    {
+      "id": "t_normal",
+      "from": "closing",
+      "to": "completed",
+      "label": "未达限",
+      "variant": "emphasis",
+      "detail": "保留的结束原因为 completed。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 365
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "t_limit",
+      "from": "closing",
+      "to": "limited",
+      "label": "曾达上限",
+      "detail": "后续普通完成或工具要求续答均不会清除上限标记。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 365
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 417
+        }
+      ]
+    },
+    {
+      "id": "t_no_tools",
+      "from": "streaming",
+      "to": "stopping",
+      "label": "无调用/达限",
+      "variant": "emphasis",
+      "detail": "先判断 max-tokens，再筛选工具块。限额命中时不派发工具。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 591
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 382
+        }
+      ]
+    },
+    {
+      "id": "t_next_step",
+      "from": "stopping",
+      "to": "pre_step",
+      "label": "无结束原因或步队列非空",
+      "variant": "dashed",
+      "detail": "尚需模型续答可空输入开步。若已有结束原因，钩子前已有输入或钩子追加输入均可续步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "t_empty_first",
+      "from": "pre_step",
+      "to": "completed",
+      "label": "首步准入后为空",
+      "variant": "dashed",
+      "detail": "不发请求，不写步骤事件，不做换轮检查。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "t_empty_later",
+      "from": "pre_step",
+      "to": "closing",
+      "label": "续步为空且已有结束原因",
+      "variant": "dashed",
+      "detail": "审查准入后为空，保留原结束原因。不再调用停轮钩子，关轮后仍检查待办。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        }
+      ]
+    },
+    {
+      "id": "t_blocked",
+      "from": "pre_step",
+      "to": "blocked",
+      "label": "reject",
+      "variant": "security",
+      "detail": "先处理拒绝，再判断空输入。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 345
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "t_retry_enter",
+      "from": "streaming",
+      "to": "retrying",
+      "label": "返回 retry",
+      "variant": "dashed",
+      "detail": "仅 request-finish 显式要求才重试，包含丢弃原本成功的回复。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 565
+        }
+      ]
+    },
+    {
+      "id": "t_retry_resend",
+      "from": "retrying",
+      "to": "streaming",
+      "label": "同一步重发",
+      "detail": "回调成功或未设置，且信号未取消。跳过 pre-step 和 step/start。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 474
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 565
+        }
+      ]
+    },
+    {
+      "id": "t_approval_ask",
+      "from": "tools",
+      "to": "awaiting_approval",
+      "label": "ask",
+      "variant": "dashed",
+      "detail": "仅策略要求审批时请求审批。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 313,
+          "end_line": 320
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 580
+        }
+      ]
+    },
+    {
+      "id": "t_approval_done",
+      "from": "awaiting_approval",
+      "to": "tools",
+      "label": "复查或拒绝",
+      "detail": "拒绝不会直接结束整轮。整轮取消时也先由批次处理已启动和跳过的调用。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 321,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 581,
+          "end_line": 596
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 193,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "t_rec_pre_step",
+      "from": "pre_step",
+      "to": "recovering",
+      "label": "抛错或取消",
+      "variant": "security",
+      "detail": "模型缺失、装配或钩子异常、开步失败或检测到取消，尚未开步的认领按条件归还。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 336,
+          "end_line": 355
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "t_rec_streaming",
+      "from": "streaming",
+      "to": "recovering",
+      "label": "抛错或取消",
+      "variant": "security",
+      "detail": "准备或流迭代抛错，或失败结尾未重试。即使流报告 aborted，若本轮信号未取消仍归为 error。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 545
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 569
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "t_rec_tools",
+      "from": "tools",
+      "to": "recovering",
+      "label": "抛错或取消",
+      "variant": "security",
+      "detail": "调度抛错时先保留已提交的附加上下文，再抛出原始原因。批次正常返回的取消则在关步后检查。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 198,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "t_rec_stopping",
+      "from": "stopping",
+      "to": "recovering",
+      "label": "抛错或取消",
+      "variant": "security",
+      "detail": "关步写入、停轮监听器抛错，或关步后、监听器返回后发现取消。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 389
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 360,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "t_retry_stop",
+      "from": "retrying",
+      "to": "recovering",
+      "label": "取消或抛错",
+      "variant": "security",
+      "detail": "重发准备失败或取消时不再发送，也不开新步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 565
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 402
+        }
+      ]
+    },
+    {
+      "id": "t_aborted",
+      "from": "recovering",
+      "to": "aborted",
+      "label": "本轮信号已取消",
+      "variant": "dashed",
+      "detail": "保存 user、parent、hook 或 disposed 原因。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 93,
+          "end_line": 107
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        }
+      ]
+    },
+    {
+      "id": "t_failed",
+      "from": "recovering",
+      "to": "failed",
+      "label": "信号未取消",
+      "variant": "security",
+      "detail": "未处理的异常使本轮失败，普通工具错误结果不走此路径。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "一轮可以有多个步骤",
+      "items": [
+        "点击「开启一轮」查看唤醒与换轮。首步取全部 next-step，再取一条可用的 next-turn。续步只取 next-step。",
+        "重试留在同一步，刷新上下文并创建新尝试。普通用户输入只记一次。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "何时停止续步",
+      "items": [
+        "普通工具结果需要模型续答。已有结束原因且 next-step 为空时才调用停轮钩子，复查仍为空才停轮。",
+        "达到上限后，正常续步仍保留 max-tokens。后续前置拒绝、整轮取消或异常可覆盖它。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "五种在线结果与两种补记",
+      "items": [
+        "双框表示本轮的结束原因。若 turn/end 写入抛错，驱动报告错误并退出，不能据此认定日志已经闭合。",
+        "点击「确认轮次结果」查看未闭合日志。恢复或冷读使用 interrupted，分叉只在子会话中补记 forked。"
+      ]
+    }
+  ]
+}

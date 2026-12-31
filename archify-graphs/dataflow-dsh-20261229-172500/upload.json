@@ -1,0 +1,550 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "可选会话日志如何随请求发送",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/upload.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "输入与策略"
+    },
+    {
+      "label": "选择事件"
+    },
+    {
+      "label": "打包扩展"
+    },
+    {
+      "label": "消息接口"
+    },
+    {
+      "label": "确认与续传"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "session",
+      "label": "会话日志",
+      "sublabel": "事件与确认记录",
+      "type": "database",
+      "detail": "确认记录必须匹配当前会话 ID 和格式版本。首次从序号 0 开始。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 166,
+          "end_line": 199
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 243,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "config",
+      "label": "上传策略",
+      "sublabel": "开关、域名与排除",
+      "type": "security",
+      "detail": "仅讨论已装载 session-log-deepseek 且 DeepSeek 请求扩展可用时的行为。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 70,
+          "end_line": 70
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 220,
+          "end_line": 224
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 237,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "base",
+      "label": "基础请求",
+      "sublabel": "模型输入与目标",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 137,
+          "end_line": 154
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 80,
+          "end_line": 83
+        }
+      ],
+      "href": "transport.html"
+    },
+    {
+      "stage": 1,
+      "id": "gate",
+      "label": "适用性检查",
+      "sublabel": "逐次请求判断",
+      "type": "security",
+      "detail": "检查启用状态、DeepSeek 域名或配置的自定义域名、活跃会话和排除规则。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 237,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "pending",
+      "label": "未确认事件",
+      "sublabel": "读取连续后缀",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 254,
+          "end_line": 266
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 191,
+          "end_line": 199
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "env",
+      "label": "环境信息",
+      "sublabel": "主机与执行环境",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 257,
+          "end_line": 266
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 313,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "limit",
+      "label": "字节预算",
+      "sublabel": "按顺序取前缀",
+      "type": "security",
+      "detail": "遇到放不下的第一条即停止。若首条本身已超限，记录警告并保留原确认位置。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 268,
+          "end_line": 296
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "merge",
+      "label": "合并请求字段",
+      "sublabel": "dsh_session_log",
+      "type": "backend",
+      "detail": "准备失败或扩展字段与基础请求冲突会抛错。序列化扩展失败时只发送基础请求。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 295,
+          "end_line": 307
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 28,
+          "end_line": 49
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "skip",
+      "label": "省略日志字段",
+      "sublabel": "基础请求仍可发",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 239,
+          "end_line": 252
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 280,
+          "end_line": 294
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 42,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "remote",
+      "label": "Messages API",
+      "sublabel": "一次 HTTP 请求",
+      "type": "external",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 162,
+          "end_line": 195
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "accepted",
+      "label": "记录确认位置",
+      "sublabel": "throughSeq",
+      "type": "backend",
+      "detail": "响应状态成功后触发 accept。回调追加 delivery-accepted，后续按已确认位置取下一段。",
+      "sources": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 297,
+          "end_line": 305
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 49,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "keep",
+      "label": "保留确认位置",
+      "sublabel": "下次重新计算",
+      "type": "backend",
+      "detail": "没有成功确认的事件仍可被选中。已成功确认后出现的流错误不会撤销该记录。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 178,
+          "end_line": 195
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 49,
+          "end_line": 56
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 70,
+          "end_line": 75
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "config-to-gate",
+      "from": "config",
+      "to": "gate",
+      "label": "开关与规则",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 237,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "id": "base-to-gate",
+      "from": "base",
+      "to": "gate",
+      "label": "会话与目标域名",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 141,
+          "end_line": 154
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 238,
+          "end_line": 248
+        }
+      ]
+    },
+    {
+      "id": "gate-to-pending",
+      "from": "gate",
+      "to": "pending",
+      "label": "符合条件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 243,
+          "end_line": 256
+        }
+      ]
+    },
+    {
+      "id": "session-to-pending",
+      "from": "session",
+      "to": "pending",
+      "label": "确认位置与事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 166,
+          "end_line": 178
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 191,
+          "end_line": 199
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 254,
+          "end_line": 256
+        }
+      ]
+    },
+    {
+      "id": "gate-to-skip",
+      "from": "gate",
+      "to": "skip",
+      "label": "关闭或不适用",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 239,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "id": "pending-to-limit",
+      "from": "pending",
+      "to": "limit",
+      "label": "待传事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 254,
+          "end_line": 278
+        }
+      ]
+    },
+    {
+      "id": "env-to-limit",
+      "from": "env",
+      "to": "limit",
+      "label": "信封字节开销",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 257,
+          "end_line": 275
+        }
+      ]
+    },
+    {
+      "id": "limit-to-merge",
+      "from": "limit",
+      "to": "merge",
+      "label": "能放下的前缀",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 272,
+          "end_line": 280
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 295,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "limit-to-skip",
+      "from": "limit",
+      "to": "skip",
+      "label": "无事件可发",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 280,
+          "end_line": 294
+        }
+      ]
+    },
+    {
+      "id": "base-to-merge",
+      "from": "base",
+      "to": "merge",
+      "label": "模型请求体",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 28,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "merge-to-skip",
+      "from": "merge",
+      "to": "skip",
+      "label": "序列化失败",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 40,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "merge-to-remote",
+      "from": "merge",
+      "to": "remote",
+      "label": "请求含日志",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 162,
+          "end_line": 175
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 40,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "skip-to-remote",
+      "from": "skip",
+      "to": "remote",
+      "label": "请求不含日志",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 40,
+          "end_line": 48
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 162,
+          "end_line": 175
+        }
+      ]
+    },
+    {
+      "id": "remote-to-accepted",
+      "from": "remote",
+      "to": "accepted",
+      "label": "含日志且确认成功",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 178,
+          "end_line": 195
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 49,
+          "end_line": 56
+        },
+        {
+          "path": "packages/session/session-log-deepseek/src/index.ts",
+          "line": 295,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "remote-to-keep",
+      "from": "remote",
+      "to": "keep",
+      "label": "未确认或未发送",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 178,
+          "end_line": 195
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 43,
+          "end_line": 56
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 70,
+          "end_line": 75
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "日志扩展的内容",
+      "items": [
+        "发送的是会话头、环境和预算内的一段事件。模型消息由另一条路径生成。",
+        "域名校验通过后仍要检查会话和排除规则。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "确认时点",
+      "items": [
+        "HTTP 响应成功后，在检查响应体和解析 SSE 之前调用 accept。确认不代表模型回复已完成。",
+        "未写入确认记录时，下次请求可能再次包含同一批事件。"
+      ]
+    }
+  ]
+}

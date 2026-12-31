@@ -1,0 +1,649 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "工具注册、声明快照与调用检查",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-tools.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "注册表如何选择",
+        "focus": [
+          "tools_service",
+          "tool_registry",
+          "native_tool_registry",
+          "agent_tool_registry",
+          "ptc_tool_registry"
+        ],
+        "note": "基础配置启用原生注册表。PTC 可替换根注册表。"
+      },
+      {
+        "id": "focus_2",
+        "label": "调用前检查",
+        "focus": [
+          "tool_batch_input",
+          "tools_service",
+          "tool_step",
+          "tool_definition",
+          "tool_execution_pipeline",
+          "tool_batch_result"
+        ],
+        "note": "定义失效、策略拒绝或守卫拒绝时，工具体不会运行。"
+      }
+    ],
+    "parentHref": "dsh-class-core.html"
+  },
+  "types": [
+    {
+      "id": "tools_service",
+      "label": "ToolsService",
+      "kind": "class",
+      "sublabel": "ctx.tools · 选择根注册表并执行批次",
+      "methods": [
+        {
+          "name": "register",
+          "visibility": "public",
+          "parameters": "tool: ToolDefinition",
+          "returns": "() => void"
+        },
+        {
+          "name": "include",
+          "visibility": "public",
+          "parameters": "registry: Pick<ToolRegistry, 'get' | 'getAll'>",
+          "returns": "() => void"
+        },
+        {
+          "name": "restrict",
+          "visibility": "public",
+          "parameters": "filter: ToolRestriction",
+          "returns": "() => void"
+        },
+        {
+          "name": "setRoot",
+          "visibility": "public",
+          "parameters": "registry: ToolRegistry",
+          "returns": "() => void"
+        },
+        {
+          "name": "setHosts",
+          "visibility": "public",
+          "parameters": "registry: ToolRegistry",
+          "returns": "() => void"
+        },
+        {
+          "name": "guard",
+          "visibility": "public",
+          "parameters": "guard: ToolGuard",
+          "returns": "() => void"
+        },
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "input: ToolBatchInput",
+          "returns": "Promise<ToolBatchResult>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 107,
+          "end_line": 162
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 218,
+          "end_line": 267
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 432,
+          "end_line": 580
+        }
+      ],
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "tool_registry",
+      "label": "ToolRegistry",
+      "kind": "interface",
+      "sublabel": "工具注册与查询接口",
+      "methods": [
+        {
+          "name": "register",
+          "visibility": "public",
+          "parameters": "tool: ToolDefinition",
+          "returns": "() => void",
+          "abstract": true
+        },
+        {
+          "name": "include",
+          "visibility": "public",
+          "parameters": "registry: Pick<ToolRegistry, 'get' | 'getAll'>",
+          "returns": "() => void",
+          "abstract": true
+        },
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "name: string, scope?: ScopeKey",
+          "returns": "ToolDefinition | undefined",
+          "abstract": true
+        },
+        {
+          "name": "getAll",
+          "visibility": "public",
+          "parameters": "scope?: ScopeKey",
+          "returns": "readonly ToolDefinition[]",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 17,
+          "end_line": 48
+        }
+      ],
+      "row": 0,
+      "col": 2
+    },
+    {
+      "id": "native_tool_registry",
+      "label": "NativeToolRegistry",
+      "kind": "class",
+      "sublabel": "原生工具注册表",
+      "methods": [
+        {
+          "name": "getAll",
+          "visibility": "public",
+          "parameters": "scope?: ScopeKey",
+          "returns": "readonly ToolDefinition[]"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 557,
+          "end_line": 562
+        },
+        {
+          "path": "packages/core/tool-registry-native/src/index.ts",
+          "line": 32,
+          "end_line": 39
+        },
+        {
+          "path": "packages/core/tools/src/native-registry.ts",
+          "line": 12,
+          "end_line": 32
+        }
+      ],
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "agent_tool_registry",
+      "label": "AgentToolRegistry",
+      "kind": "class",
+      "sublabel": "按 Agent 限制工具可见性",
+      "methods": [
+        {
+          "name": "set",
+          "visibility": "public",
+          "parameters": "agent: Agent, names: readonly string[]",
+          "returns": "void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/agent-tools.ts",
+          "line": 16,
+          "end_line": 42
+        }
+      ],
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "ptc_tool_registry",
+      "label": "PtcToolRegistry",
+      "kind": "class",
+      "sublabel": "可选的编程式工具注册表",
+      "methods": [
+        {
+          "name": "mountRoot",
+          "visibility": "public",
+          "returns": "() => void"
+        },
+        {
+          "name": "bindings",
+          "visibility": "public",
+          "parameters": "scope?: ScopeKey, toolStep?: ToolStep",
+          "returns": "readonly ToolDefinition[]"
+        },
+        {
+          "name": "renderSdk",
+          "visibility": "public",
+          "parameters": "toolStep: ToolStep",
+          "returns": "string"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tool-registry-ptc/src/index.ts",
+          "line": 43,
+          "end_line": 119
+        },
+        {
+          "path": "packages/core/tool-registry-ptc/src/index.ts",
+          "line": 142,
+          "end_line": 186
+        }
+      ],
+      "row": 0,
+      "col": 3
+    },
+    {
+      "id": "tool_definition",
+      "label": "ToolDefinition",
+      "kind": "interface",
+      "sublabel": "工具实现与输出定义",
+      "attributes": [
+        {
+          "name": "output",
+          "visibility": "public",
+          "type": "ToolOutputDefinition"
+        }
+      ],
+      "methods": [
+        {
+          "name": "execute",
+          "visibility": "public",
+          "parameters": "args: unknown, exec: ToolRunContext",
+          "returns": "Promise<unknown>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/contracts.ts",
+          "line": 57,
+          "end_line": 70
+        }
+      ],
+      "row": 2,
+      "col": 3
+    },
+    {
+      "id": "tool_step",
+      "label": "ToolStep",
+      "kind": "class",
+      "sublabel": "按实例截取一步的工具声明",
+      "attributes": [
+        {
+          "name": "agent",
+          "visibility": "public",
+          "type": "Agent"
+        },
+        {
+          "name": "declarations",
+          "visibility": "public",
+          "type": "readonly ToolDefinition[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "capture",
+          "visibility": "public",
+          "static": true,
+          "parameters": "tools: Pick<ToolRegistry, 'getAll'>, agent: Agent",
+          "returns": "ToolStep"
+        },
+        {
+          "name": "declares",
+          "visibility": "public",
+          "parameters": "definition: ToolDefinition",
+          "returns": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 15,
+          "end_line": 44
+        }
+      ],
+      "row": 1,
+      "col": 3
+    },
+    {
+      "id": "tool_execution_pipeline",
+      "label": "ToolExecutionPipeline",
+      "kind": "class",
+      "sublabel": "单次调用的预检、执行与结算",
+      "methods": [
+        {
+          "name": "prepare",
+          "visibility": "public",
+          "parameters": "input: ToolExecutionInput",
+          "returns": "Promise<ScheduledToolPreparation>"
+        },
+        {
+          "name": "dispatch",
+          "visibility": "public",
+          "parameters": "exec: ToolRunContext",
+          "returns": "Promise<ScheduledToolDispatch>"
+        },
+        {
+          "name": "complete",
+          "visibility": "public",
+          "parameters": "exec: ToolRunContext, outcome: ScheduledToolDispatch",
+          "returns": "Promise<ToolExecutionResult>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 88,
+          "end_line": 88
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 305
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 466
+        }
+      ],
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "tool_batch_input",
+      "label": "ToolBatchInput",
+      "kind": "interface",
+      "sublabel": "本批调用、取消信号与声明",
+      "attributes": [
+        {
+          "name": "calls",
+          "visibility": "public",
+          "type": "readonly ToolCallBlock[]"
+        },
+        {
+          "name": "agent?",
+          "visibility": "public",
+          "type": "Agent"
+        },
+        {
+          "name": "toolStep?",
+          "visibility": "public",
+          "type": "ToolStep"
+        },
+        {
+          "name": "maxParallelToolCalls?",
+          "visibility": "public",
+          "type": "number"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 52,
+          "end_line": 71
+        }
+      ],
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "tool_batch_result",
+      "label": "ToolBatchResult",
+      "kind": "interface",
+      "sublabel": "按调用顺序返回结果",
+      "attributes": [
+        {
+          "name": "results",
+          "visibility": "public",
+          "type": "readonly ToolCallResult[]"
+        },
+        {
+          "name": "additionalContexts",
+          "visibility": "public",
+          "type": "readonly UserMessage[]"
+        },
+        {
+          "name": "concluded",
+          "visibility": "public",
+          "type": "boolean"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 91,
+          "end_line": 94
+        }
+      ],
+      "row": 1,
+      "col": 0
+    }
+  ],
+  "relationships": [
+    {
+      "id": "tools_service__tool_registry",
+      "from": "tools_service",
+      "to": "tool_registry",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 107,
+          "end_line": 107
+        }
+      ]
+    },
+    {
+      "id": "native_tool_registry__tool_registry",
+      "from": "native_tool_registry",
+      "to": "tool_registry",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/native-registry.ts",
+          "line": 12,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "ptc_tool_registry__tool_registry",
+      "from": "ptc_tool_registry",
+      "to": "tool_registry",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/tool-registry-ptc/src/index.ts",
+          "line": 43,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "agent_tool_registry__native_tool_registry",
+      "from": "agent_tool_registry",
+      "to": "native_tool_registry",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/agent-tools.ts",
+          "line": 16,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "tool_step__tool_registry",
+      "from": "tool_step",
+      "to": "tool_registry",
+      "kind": "dependency",
+      "label": "按作用域读取定义",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 30,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "tool_step__tool_definition",
+      "from": "tool_step",
+      "to": "tool_definition",
+      "kind": "association",
+      "label": "按名称与对象身份核对",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 15,
+          "end_line": 20
+        },
+        {
+          "path": "packages/core/tools/src/step.ts",
+          "line": 35,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "tools_service__tool_execution_pipeline",
+      "from": "tools_service",
+      "to": "tool_execution_pipeline",
+      "kind": "dependency",
+      "label": "每批创建执行管线",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 572
+        }
+      ]
+    },
+    {
+      "id": "tools_service__tool_batch_input",
+      "from": "tools_service",
+      "to": "tool_batch_input",
+      "kind": "dependency",
+      "label": "读取批次参数",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 558
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 572,
+          "end_line": 572
+        }
+      ]
+    },
+    {
+      "id": "tools_service__tool_batch_result",
+      "from": "tools_service",
+      "to": "tool_batch_result",
+      "kind": "dependency",
+      "label": "成功时返回",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 572
+        },
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 91,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "tool_batch_input__tool_step",
+      "from": "tool_batch_input",
+      "to": "tool_step",
+      "kind": "association",
+      "label": "可携带声明快照",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/registry.ts",
+          "line": 52,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "tool_execution_pipeline__tool_definition",
+      "from": "tool_execution_pipeline",
+      "to": "tool_definition",
+      "kind": "dependency",
+      "label": "通过检查后调用工具",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 381,
+          "end_line": 394
+        }
+      ]
+    },
+    {
+      "id": "tools_service__tool_step",
+      "from": "tools_service",
+      "to": "tool_step",
+      "kind": "dependency",
+      "label": "有快照时核对定义",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 553,
+          "end_line": 570
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "定义必须仍然有效",
+      "items": [
+        "执行时再从当前注册表查询。若本步声明的对象被替换，即使名称相同也无法通过身份检查。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "审批触发条件",
+      "items": [
+        "只有预检返回 ask 才请求通用审批。允许后继续检查守卫，拒绝会提前产生错误结果。"
+      ]
+    }
+  ],
+  "layout": {
+    "mode": "grid",
+    "gapX": 96,
+    "gapY": 107,
+    "typeMaxW": 270
+  }
+}

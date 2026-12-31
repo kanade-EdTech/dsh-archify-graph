@@ -1,0 +1,567 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "从事件日志到模型可见历史",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/history.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "上下文来源"
+    },
+    {
+      "label": "内容处理"
+    },
+    {
+      "label": "追加事件"
+    },
+    {
+      "label": "当前消息序列"
+    },
+    {
+      "label": "下次调用"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "pressure",
+      "label": "上下文压力",
+      "sublabel": "步前或溢出恢复",
+      "type": "security",
+      "detail": "按模型窗口与预留输出计算阈值。普通压力检查失败可告警并继续，切换模型时压缩失败会阻止切换。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 192,
+          "end_line": 218
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 241,
+          "end_line": 263
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 424,
+          "end_line": 454
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "visible",
+      "label": "当前有效消息",
+      "sublabel": "按序号选取范围",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 444,
+          "end_line": 467
+        },
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/src/index.ts",
+          "line": 142,
+          "end_line": 155
+        },
+        {
+          "path": "packages/compaction/compaction-image-offload/src/index.ts",
+          "line": 27,
+          "end_line": 33
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "regular",
+      "label": "日常消息",
+      "sublabel": "系统、用户与回复",
+      "type": "messagebus",
+      "detail": "还包括工具结果，以及按需记录的开发者消息。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 464
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 587
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 251,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "compact",
+      "label": "生成对话摘要",
+      "sublabel": "辅助模型调用",
+      "type": "backend",
+      "detail": "默认摘要器复用输入消息，附加摘要指令并标记 compaction。提交前再次校验所选范围。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "line": 209,
+          "end_line": 245
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 299,
+          "end_line": 317
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "prune",
+      "label": "裁剪工具结果",
+      "sublabel": "仅替换内容",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/src/index.ts",
+          "line": 142,
+          "end_line": 177
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "offload",
+      "label": "按需卸载图片",
+      "sublabel": "错误要求时",
+      "type": "backend",
+      "detail": "选择用户消息和工具结果中尚未卸载的图片。没有目标时委托后续策略。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-image-offload/src/index.ts",
+          "line": 25,
+          "end_line": 41
+        },
+        {
+          "path": "packages/compaction/compaction-image-offload/src/image-offload.ts",
+          "line": 22,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "error",
+      "label": "摘要流程失败",
+      "sublabel": "尝试记录错误",
+      "type": "backend",
+      "detail": "摘要阶段抛错会尝试追加带错误的 compaction/end。之前已提交的裁剪仍可能生效。",
+      "sources": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 318,
+          "end_line": 327
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 198,
+          "end_line": 228
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "log",
+      "label": "会话事件日志",
+      "sublabel": "保留原事件",
+      "type": "database",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 481,
+          "end_line": 494
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 749,
+          "end_line": 769
+        }
+      ],
+      "href": "storage.html"
+    },
+    {
+      "stage": 3,
+      "id": "surface",
+      "label": "有效消息序列",
+      "sublabel": "追加、区间替换",
+      "type": "backend",
+      "detail": "replace 只改变有效序列并增加内容代数。区间和被覆盖事件引用必须有效。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 216,
+          "end_line": 230
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 247,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "project",
+      "label": "消息投影",
+      "sublabel": "按事件修改内容",
+      "type": "backend",
+      "detail": "注册的消息投影以序号映射内容。需要投影但缺少实现时抛错。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 203,
+          "end_line": 215
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 257,
+          "end_line": 261
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "derive",
+      "label": "派生消息",
+      "sublabel": "deriveMessages",
+      "type": "backend",
+      "detail": "内容代数变化时清空缓存。只有追加时从上次位置继续派生，返回独立数组并由循环冻结。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        }
+      ],
+      "href": "request.html"
+    },
+    {
+      "stage": 4,
+      "id": "reject",
+      "label": "历史不可用",
+      "sublabel": "缺少投影实现",
+      "type": "security",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 213,
+          "end_line": 215
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 441,
+          "end_line": 442
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "pressure-to-compact",
+      "from": "pressure",
+      "to": "compact",
+      "label": "达到条件时",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 424,
+          "end_line": 469
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 259,
+          "end_line": 265
+        }
+      ]
+    },
+    {
+      "id": "visible-to-compact",
+      "from": "visible",
+      "to": "compact",
+      "label": "选定消息与工具",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-basic/src/index.ts",
+          "line": 446,
+          "end_line": 468
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "line": 209,
+          "end_line": 237
+        },
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 299,
+          "end_line": 311
+        }
+      ]
+    },
+    {
+      "id": "visible-to-prune",
+      "from": "visible",
+      "to": "prune",
+      "label": "可裁剪的结果",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/src/index.ts",
+          "line": 142,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "visible-to-offload",
+      "from": "visible",
+      "to": "offload",
+      "label": "符合条件的图片",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-image-offload/src/index.ts",
+          "line": 27,
+          "end_line": 33
+        },
+        {
+          "path": "packages/compaction/compaction-image-offload/src/image-offload.ts",
+          "line": 22,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "compact-to-error",
+      "from": "compact",
+      "to": "error",
+      "label": "摘要抛错",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 299,
+          "end_line": 326
+        }
+      ]
+    },
+    {
+      "id": "error-to-log",
+      "from": "error",
+      "to": "log",
+      "label": "尽力写结束事件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 318,
+          "end_line": 327
+        }
+      ]
+    },
+    {
+      "id": "compact-to-log",
+      "from": "compact",
+      "to": "log",
+      "label": "摘要与替换消息",
+      "variant": "emphasis",
+      "detail": "compaction/summary 本身只记日志。随后追加携带 replace 的 user/message 作为摘要检查点。",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-basic/src/region.ts",
+          "line": 746,
+          "end_line": 769
+        }
+      ]
+    },
+    {
+      "id": "prune-to-log",
+      "from": "prune",
+      "to": "log",
+      "label": "裁剪记录与结果",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-tool-result-pruner/src/index.ts",
+          "line": 166,
+          "end_line": 177
+        }
+      ]
+    },
+    {
+      "id": "offload-to-log",
+      "from": "offload",
+      "to": "log",
+      "label": "事件序号与索引",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-image-offload/src/image-offload.ts",
+          "line": 40,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "regular-to-log",
+      "from": "regular",
+      "to": "log",
+      "label": "追加可见消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 464
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 587
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 251,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "log-to-surface",
+      "from": "log",
+      "to": "surface",
+      "label": "追加或替换指令",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 216,
+          "end_line": 230
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 247,
+          "end_line": 256
+        }
+      ]
+    },
+    {
+      "id": "log-to-project",
+      "from": "log",
+      "to": "project",
+      "label": "投影事件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/compaction/compaction-image-offload/src/index.ts",
+          "line": 25,
+          "end_line": 32
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 203,
+          "end_line": 215
+        }
+      ]
+    },
+    {
+      "id": "surface-to-derive",
+      "from": "surface",
+      "to": "derive",
+      "label": "有效节点序号",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        }
+      ]
+    },
+    {
+      "id": "project-to-derive",
+      "from": "project",
+      "to": "derive",
+      "label": "映射后的消息",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 257,
+          "end_line": 261
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 391,
+          "end_line": 395
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 592,
+          "end_line": 608
+        }
+      ]
+    },
+    {
+      "id": "project-to-reject",
+      "from": "project",
+      "to": "reject",
+      "label": "缺少必需实现",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 213,
+          "end_line": 215
+        },
+        {
+          "path": "packages/core/session-store/src/surface.ts",
+          "line": 441,
+          "end_line": 442
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "哪些内容进入模型",
+      "items": [
+        "历史读取有效消息序列。失败尝试、队列变更和压缩记录本身都不会作为聊天消息发送。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "替换后的下一次请求",
+      "items": [
+        "先前事件仍可回放。摘要检查点替代所选区间，工具裁剪只替代一个结果。",
+        "发生替换或内容投影后，派生器重新读取当前序列。"
+      ]
+    }
+  ]
+}

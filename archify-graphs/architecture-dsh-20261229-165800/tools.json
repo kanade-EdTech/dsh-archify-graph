@@ -1,0 +1,796 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "03　工具调用、审批与执行环境",
+    "subtitle": "上半部沿调用顺序看预检与结果，下半部展示工具体可以调用的服务。以基础配置的 Native 工具为例。",
+    "locale": "zh-CN",
+    "visual_preset": "signal-flow",
+    "output": "dsh-tools.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-architecture.html"
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "batch",
+      "type": "backend",
+      "icon": "queue",
+      "label": "批次调度",
+      "sublabel": "ToolStep · 记录 tool/call",
+      "row": 0,
+      "col": 0,
+      "explanation": "按模型给出的顺序启动预检。每项都有独立的调用 ID，当前步骤可用工具已经固定。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 590,
+          "end_line": 598
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 159
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "type": "backend",
+      "icon": "filter",
+      "label": "工具与参数检查",
+      "sublabel": "作用域 · 绑定 · 参数",
+      "row": 0,
+      "col": 1,
+      "explanation": "未声明的直接调用可能得到 UNKNOWN_TOOL。参数错误或明确拒绝绑定可提前生成最终结果。",
+      "sources": [
+        {
+          "path": "docs/subsystems/tools.md",
+          "line": 303,
+          "end_line": 307
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 253,
+          "end_line": 270
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "icon": "security",
+      "label": "执行前策略",
+      "sublabel": "tools/pre-execute",
+      "row": 0,
+      "col": 2,
+      "explanation": "在调用方尚未取消时运行策略。默认放行，监听器也可要求审批、拒绝或取消。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 328
+        }
+      ]
+    },
+    {
+      "id": "approve",
+      "type": "security",
+      "icon": "person",
+      "label": "审批服务",
+      "sublabel": "仅处理 ask",
+      "row": 0,
+      "col": 3,
+      "explanation": "审批服务缺失、没有 Agent、拒绝或通道不可用都不会获准。审批策略为 never 时拒绝审批请求。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 551,
+          "end_line": 597
+        },
+        {
+          "path": "packages/interaction/user-approval/README.md",
+          "line": 34,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "commit",
+      "type": "database",
+      "icon": "doc",
+      "label": "按序提交结果",
+      "sublabel": "tool/result · 关联调用序号",
+      "row": 1,
+      "col": 0,
+      "explanation": "模型调用批次按原顺序写入结果和错误信息。额外上下文可以送往下一步。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 145
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 607
+        }
+      ],
+      "href": "dsh-storage.html"
+    },
+    {
+      "id": "post",
+      "type": "backend",
+      "icon": "edit",
+      "label": "结果后处理",
+      "sublabel": "tools/post-execute",
+      "row": 1,
+      "col": 1,
+      "explanation": "仅接收需要后处理的结果。工具体未运行的拒绝结果也能进入此处。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 486
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 599,
+          "end_line": 630
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "icon": "tool",
+      "label": "工具分派",
+      "sublabel": "tools/execute · 可选超时",
+      "row": 1,
+      "col": 2,
+      "explanation": "包装器可以处理执行请求，委托时才进入具体工具。超时插件只为声明了 timeoutMs 的定义设置期限。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 418,
+          "end_line": 445
+        },
+        {
+          "path": "packages/guard/timeout-policy/src/index.ts",
+          "line": 56,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "type": "security",
+      "icon": "lock",
+      "label": "最终执行检查",
+      "sublabel": "审批结论 · 守卫 · 取消信号",
+      "row": 1,
+      "col": 3,
+      "explanation": "只有得到允许才检查守卫。拒绝或取消会跳过执行，调用方取消优先于拒绝。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 318,
+          "end_line": 346
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "external",
+      "icon": "server",
+      "label": "MCP 服务器",
+      "sublabel": "外部工具调用",
+      "row": 2,
+      "col": 0,
+      "explanation": "客户端组合调用和连接取消信号，发送工具名称与参数，按可用的输出声明检查返回内容。",
+      "sources": [
+        {
+          "path": "packages/mcp/mcp-client/src/tools.ts",
+          "line": 219,
+          "end_line": 246
+        }
+      ]
+    },
+    {
+      "id": "sub",
+      "type": "backend",
+      "icon": "bot",
+      "label": "子代理服务",
+      "sublabel": "按提供方启动任务",
+      "row": 2,
+      "col": 1,
+      "explanation": "委派工具先返回启动标识。具体提供方可在进程内运行，也可通过 SDK 进程运行。",
+      "sources": [
+        {
+          "path": "packages/subagent/tool-subagent/src/index.ts",
+          "line": 333,
+          "end_line": 355
+        },
+        {
+          "path": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+          "line": 35,
+          "end_line": 42
+        },
+        {
+          "path": "packages/subagent/subagent-dsh-sdk/src/index.ts",
+          "line": 170,
+          "end_line": 179
+        }
+      ]
+    },
+    {
+      "id": "bash",
+      "type": "backend",
+      "icon": "terminal",
+      "label": "Bash 命令",
+      "sublabel": "识别调用目标 · 执行策略",
+      "row": 2,
+      "col": 2,
+      "explanation": "绑定执行主机的调用交给目标守护进程。其余命令使用当前环境的 Shell 服务。启用作业服务后可按条件提交后台命令。",
+      "sources": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "line": 578,
+          "end_line": 629
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 98,
+          "end_line": 125
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 179,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "type": "backend",
+      "icon": "doc",
+      "label": "文件工具",
+      "sublabel": "读取与受控写入",
+      "row": 2,
+      "col": 3,
+      "explanation": "编辑器通过 ctx.fs 操作文件。路径和写入策略由当前执行环境处理。",
+      "sources": [
+        {
+          "path": "packages/fs/tool-str-replace-editor/src/index.ts",
+          "line": 353,
+          "end_line": 371
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 576,
+          "end_line": 579
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "type": "backend",
+      "icon": "server",
+      "label": "本机提供方",
+      "sublabel": "默认文件与进程服务",
+      "row": 3,
+      "col": 2,
+      "explanation": "本地子进程提供方按平台选择进程管理方式。执行器根据沙箱策略准备命令。",
+      "sources": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 264,
+          "end_line": 296
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 576,
+          "end_line": 579
+        },
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 210,
+          "end_line": 229
+        }
+      ]
+    },
+    {
+      "id": "remote",
+      "type": "external",
+      "icon": "globe",
+      "label": "POSIX 远端",
+      "sublabel": "SSH 与已安装的辅助程序",
+      "row": 3,
+      "col": 3,
+      "explanation": "需要在 POSIX 主机间配套配置文件、子进程及沙箱服务。Harness 留在本机，远端路径由远端提供方解释。",
+      "sources": [
+        {
+          "path": "packages/ssh/ssh/README.md",
+          "line": 12
+        },
+        {
+          "path": "packages/ssh/README.md",
+          "line": 25,
+          "end_line": 29
+        },
+        {
+          "path": "docs/subsystems/ssh.md",
+          "line": 25,
+          "end_line": 27
+        }
+      ]
+    },
+    {
+      "id": "daemon",
+      "row": 3,
+      "col": 1,
+      "type": "external",
+      "icon": "server",
+      "label": "独立执行主机",
+      "sublabel": "实验性 exec-host · 无 PTY",
+      "explanation": "显式绑定了目标的 Bash 调用交给执行主机的守护进程。远端前台命令结束后返回有限的输出尾部，不提供 PTY。",
+      "sources": [
+        {
+          "path": "packages/experimental/README.md",
+          "line": 107,
+          "end_line": 112
+        },
+        {
+          "path": "packages/shell/tool-bash/README.md",
+          "line": 73,
+          "end_line": 79
+        },
+        {
+          "path": "packages/shell/tool-bash/src/exec-host.ts",
+          "line": 264,
+          "end_line": 278
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "pre",
+      "kind": "region",
+      "label": "调用与准入",
+      "wraps": [
+        "batch",
+        "resolve",
+        "policy",
+        "approve"
+      ]
+    },
+    {
+      "id": "result",
+      "kind": "region",
+      "label": "执行与结果",
+      "wraps": [
+        "commit",
+        "post",
+        "dispatch",
+        "gate"
+      ]
+    },
+    {
+      "id": "target",
+      "kind": "region",
+      "label": "文件与进程提供方",
+      "wraps": [
+        "local",
+        "remote"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "batch-resolve",
+      "from": "batch",
+      "to": "resolve",
+      "label": "按序预检",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 156
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 308
+        }
+      ]
+    },
+    {
+      "id": "resolve-policy",
+      "from": "resolve",
+      "to": "policy",
+      "label": "有效且未取消",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 317
+        }
+      ]
+    },
+    {
+      "id": "resolve-commit",
+      "from": "resolve",
+      "to": "commit",
+      "label": "无效则直接结算",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 253,
+          "end_line": 270
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 470
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        }
+      ],
+      "detail": "参数错误等 final-result 仍经 complete 收尾，跳过审批、工具体及后处理。"
+    },
+    {
+      "id": "policy-approve",
+      "from": "policy",
+      "to": "approve",
+      "label": "要求审批",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 318,
+          "end_line": 320
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 573,
+          "end_line": 582
+        }
+      ]
+    },
+    {
+      "id": "approve-gate",
+      "from": "approve",
+      "to": "gate",
+      "label": "审批决定",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 581,
+          "end_line": 594
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 321,
+          "end_line": 344
+        }
+      ]
+    },
+    {
+      "id": "policy-gate",
+      "from": "policy",
+      "to": "gate",
+      "label": "无需询问",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 318,
+          "end_line": 344
+        }
+      ]
+    },
+    {
+      "id": "gate-dispatch",
+      "from": "gate",
+      "to": "dispatch",
+      "label": "检查通过",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 328,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 154,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "gate-post",
+      "from": "gate",
+      "to": "post",
+      "label": "拒绝或取消",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 322,
+          "end_line": 342
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 484
+        }
+      ]
+    },
+    {
+      "id": "dispatch-post",
+      "from": "dispatch",
+      "to": "post",
+      "label": "普通结果",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 418,
+          "end_line": 442
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 476,
+          "end_line": 485
+        }
+      ]
+    },
+    {
+      "id": "post-commit",
+      "from": "post",
+      "to": "commit",
+      "label": "完成后写入",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 484,
+          "end_line": 491
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 134,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 260
+        }
+      ]
+    },
+    {
+      "id": "dispatch-mcp",
+      "from": "dispatch",
+      "to": "mcp",
+      "label": "MCP 调用",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/mcp/mcp-client/src/tools.ts",
+          "line": 219,
+          "end_line": 246
+        }
+      ]
+    },
+    {
+      "id": "dispatch-sub",
+      "from": "dispatch",
+      "to": "sub",
+      "label": "委派任务",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/subagent/tool-subagent/src/index.ts",
+          "line": 342,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "id": "dispatch-bash",
+      "from": "dispatch",
+      "to": "bash",
+      "label": "调用 Bash",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "line": 575,
+          "end_line": 629
+        },
+        {
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "line": 98,
+          "end_line": 114
+        }
+      ]
+    },
+    {
+      "id": "dispatch-files",
+      "from": "dispatch",
+      "to": "files",
+      "label": "文件编辑",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/fs/tool-str-replace-editor/src/index.ts",
+          "line": 353,
+          "end_line": 371
+        }
+      ]
+    },
+    {
+      "id": "bash-local",
+      "from": "bash",
+      "to": "local",
+      "label": "本机提供方",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 257,
+          "end_line": 269
+        },
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 210,
+          "end_line": 225
+        },
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 264,
+          "end_line": 277
+        }
+      ],
+      "detail": "仅在未绑定独立执行主机时，Bash 按已挂载的 Shell、沙箱和子进程提供方执行。"
+    },
+    {
+      "id": "bash-remote",
+      "from": "bash",
+      "to": "remote",
+      "label": "SSH 提供方",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "line": 257,
+          "end_line": 269
+        },
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 274,
+          "end_line": 286
+        },
+        {
+          "path": "packages/ssh/ssh/README.md",
+          "line": 12
+        }
+      ],
+      "detail": "仅在未绑定独立执行主机时，Bash 按已挂载的 Shell、沙箱和子进程提供方执行。"
+    },
+    {
+      "id": "files-local",
+      "from": "files",
+      "to": "local",
+      "label": "本地文件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "line": 576,
+          "end_line": 579
+        },
+        {
+          "path": "packages/fs/tool-str-replace-editor/src/index.ts",
+          "line": 353,
+          "end_line": 371
+        }
+      ]
+    },
+    {
+      "id": "files-remote",
+      "from": "files",
+      "to": "remote",
+      "label": "远端路径",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 44,
+          "end_line": 51
+        },
+        {
+          "path": "packages/ssh/README.md",
+          "line": 25,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "bash-daemon",
+      "from": "bash",
+      "to": "daemon",
+      "label": "已绑定主机",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "line": 575,
+          "end_line": 581
+        },
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "line": 343,
+          "end_line": 351
+        },
+        {
+          "path": "packages/shell/tool-bash/src/exec-host.ts",
+          "line": 264,
+          "end_line": 278
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "工具声明如何生效",
+      "items": [
+        "基础配置启用 Native 根，PTC 根默认关闭。切换为 PTC 根时，模型通过 run_code 使用绑定的工具。",
+        "模型响应期间新增或替换的工具，要到下一步重新捕获后才能使用。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "执行与提交顺序",
+      "items": [
+        "允许并行的调用可以重叠执行。预检和结果提交保持模型顺序。",
+        "包装器抛错或预检异常可直接产生最终结果。图中画出参数无效这一条提前结束路径。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两种远程执行方式",
+      "items": [
+        "远端文件、进程和沙箱必须使用同一主机的路径。终端和 LSP 也可以共享这套环境，Web 工作区视图需要独立适配。",
+        "绑定 exec-host 时，Bash 调用直接交给目标守护进程。此路径没有 PTY，前台命令结束后一次返回输出尾部。"
+      ]
+    }
+  ]
+}

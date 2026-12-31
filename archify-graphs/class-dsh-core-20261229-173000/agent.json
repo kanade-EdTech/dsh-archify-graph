@@ -1,0 +1,614 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Agent 接口、队列与模型选择",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-agent.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "输入如何排队",
+        "focus": [
+          "agent",
+          "react_loop_agent",
+          "inbox",
+          "react_loop_inbox",
+          "session_iface"
+        ],
+        "note": "下一步队列先整体取出，进入下一回合时还会取一条下一回合消息。"
+      },
+      {
+        "id": "focus_2",
+        "label": "何时选模型",
+        "focus": [
+          "agent",
+          "react_loop_agent",
+          "model",
+          "agent_model",
+          "session_iface"
+        ],
+        "note": "准备步骤时读取当前模型。缺少选择会在捕获工具前失败。"
+      }
+    ],
+    "parentHref": "dsh-class-core.html"
+  },
+  "types": [
+    {
+      "id": "agent",
+      "label": "Agent",
+      "kind": "interface",
+      "sublabel": "客户端与插件使用的接口",
+      "detail": "基础接口提供 id，运行时扩展补充其余成员。",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "options",
+          "visibility": "public",
+          "type": "AgentOptions"
+        },
+        {
+          "name": "session",
+          "visibility": "public",
+          "type": "Session"
+        },
+        {
+          "name": "model",
+          "visibility": "public",
+          "type": "Model"
+        },
+        {
+          "name": "inbox",
+          "visibility": "public",
+          "type": "Inbox"
+        },
+        {
+          "name": "status",
+          "visibility": "public",
+          "type": "AgentStatus"
+        },
+        {
+          "name": "ctx",
+          "visibility": "public",
+          "type": "Context"
+        }
+      ],
+      "methods": [
+        {
+          "name": "wake",
+          "visibility": "public",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "send",
+          "visibility": "public",
+          "parameters": "message: UserMessage, target: InboxTarget, wakeup: boolean",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "followup",
+          "visibility": "public",
+          "parameters": "message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "steer",
+          "visibility": "public",
+          "parameters": "message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "inject",
+          "visibility": "public",
+          "parameters": "message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "cancel",
+          "visibility": "public",
+          "parameters": "cause: AgentCancelCause, options?: CancelOptions",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "whenIdle",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "runMaintenance<T>",
+          "visibility": "public",
+          "parameters": "task: (signal: AbortSignal) => Promise<T>",
+          "returns": "Promise<T>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 228,
+          "end_line": 304
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 314,
+          "end_line": 314
+        },
+        {
+          "path": "packages/core/agent/src/types.ts",
+          "line": 16,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent",
+      "label": "ReactLoopAgent",
+      "kind": "class",
+      "sublabel": "回合与步骤的默认实现",
+      "attributes": [
+        {
+          "name": "model",
+          "visibility": "public",
+          "type": "AgentModel"
+        },
+        {
+          "name": "inbox",
+          "visibility": "public",
+          "type": "ReactLoopInbox"
+        },
+        {
+          "name": "scope",
+          "visibility": "public",
+          "type": "Scope"
+        },
+        {
+          "name": "phase",
+          "visibility": "private",
+          "type": "Phase"
+        }
+      ],
+      "methods": [
+        {
+          "name": "send",
+          "visibility": "public",
+          "parameters": "message: UserMessage, target: InboxTarget, wakeup: boolean",
+          "returns": "void"
+        },
+        {
+          "name": "wake",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "cancel",
+          "visibility": "public",
+          "parameters": "cause: AgentCancelCause, options: CancelOptions = {}",
+          "returns": "void"
+        },
+        {
+          "name": "runMaintenance<T>",
+          "visibility": "public",
+          "parameters": "job: (signal: AbortSignal) => Promise<T>",
+          "returns": "Promise<T>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 194
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 206,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "label": "Model",
+      "kind": "interface",
+      "sublabel": "会话模型选择",
+      "methods": [
+        {
+          "name": "current",
+          "visibility": "public",
+          "returns": "Readonly<ModelSelection> | undefined",
+          "abstract": true
+        },
+        {
+          "name": "select",
+          "visibility": "public",
+          "parameters": "selection: Readonly<ModelSelection>",
+          "returns": "void",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 58,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "agent_model",
+      "label": "AgentModel",
+      "kind": "class",
+      "sublabel": "从投影或启动选项读取模型",
+      "detail": "优先读取待用选择，其次读取最近使用的选择。两者都没有时才检查启动参数。",
+      "methods": [
+        {
+          "name": "current",
+          "visibility": "public",
+          "returns": "Readonly<ModelSelection> | undefined"
+        },
+        {
+          "name": "select",
+          "visibility": "public",
+          "parameters": "selection: Readonly<ModelSelection>",
+          "returns": "void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/model-selection.ts",
+          "line": 99,
+          "end_line": 121
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "label": "Inbox",
+      "kind": "interface",
+      "sublabel": "双队列接口",
+      "attributes": [
+        {
+          "name": "nextTurn",
+          "visibility": "public",
+          "type": "readonly UserMessage[]"
+        },
+        {
+          "name": "nextStep",
+          "visibility": "public",
+          "type": "readonly UserMessage[]"
+        }
+      ],
+      "methods": [
+        {
+          "name": "append",
+          "visibility": "public",
+          "parameters": "target: InboxTarget, message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "prepend",
+          "visibility": "public",
+          "parameters": "target: InboxTarget, message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "replace",
+          "visibility": "public",
+          "parameters": "messageId: MessageId, newMessage: UserMessage",
+          "returns": "boolean",
+          "abstract": true
+        },
+        {
+          "name": "remove",
+          "visibility": "public",
+          "parameters": "messageId: MessageId",
+          "returns": "boolean",
+          "abstract": true
+        },
+        {
+          "name": "clear",
+          "visibility": "public",
+          "returns": "void",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 79,
+          "end_line": 115
+        }
+      ]
+    },
+    {
+      "id": "react_loop_inbox",
+      "label": "ReactLoopInbox",
+      "kind": "class",
+      "sublabel": "记录队列变化与消息认领",
+      "attributes": [
+        {
+          "name": "hasPending",
+          "visibility": "public",
+          "type": "boolean"
+        }
+      ],
+      "methods": [
+        {
+          "name": "claim",
+          "visibility": "public",
+          "parameters": "target: InboxTarget, turn: number",
+          "returns": "UserMessage[]"
+        },
+        {
+          "name": "returnClaims",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "restoreInterrupted",
+          "visibility": "public",
+          "returns": "void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 138,
+          "end_line": 201
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "label": "Scope",
+      "kind": "interface",
+      "sublabel": "实例级注册与释放",
+      "attributes": [
+        {
+          "name": "ctx",
+          "visibility": "public",
+          "type": "Context"
+        }
+      ],
+      "methods": [
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/scope/src/index.ts",
+          "line": 105,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "session_iface",
+      "label": "Session",
+      "kind": "interface",
+      "sublabel": "dsh-session · 事件日志接口",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        },
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 31,
+          "end_line": 47
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 117,
+          "end_line": 117
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "react_loop_agent__agent",
+      "from": "react_loop_agent",
+      "to": "agent",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 111,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "react_loop_inbox__inbox",
+      "from": "react_loop_inbox",
+      "to": "inbox",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 138,
+          "end_line": 138
+        }
+      ]
+    },
+    {
+      "id": "agent_model__model",
+      "from": "agent_model",
+      "to": "model",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/model-selection.ts",
+          "line": 99,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "agent__model",
+      "from": "agent",
+      "to": "model",
+      "kind": "association",
+      "label": "公开模型选择",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 230,
+          "end_line": 236
+        }
+      ]
+    },
+    {
+      "id": "agent__inbox",
+      "from": "agent",
+      "to": "inbox",
+      "kind": "association",
+      "label": "公开队列接口",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 230,
+          "end_line": 236
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__react_loop_inbox",
+      "from": "react_loop_agent",
+      "to": "react_loop_inbox",
+      "kind": "composition",
+      "label": "构造并认领消息",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 146,
+          "end_line": 151
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 293,
+          "end_line": 296
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__agent_model",
+      "from": "react_loop_agent",
+      "to": "agent_model",
+      "kind": "composition",
+      "label": "构造并读取选择",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 146,
+          "end_line": 151
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 300
+        }
+      ]
+    },
+    {
+      "id": "react_loop_agent__scope",
+      "from": "react_loop_agent",
+      "to": "scope",
+      "kind": "composition",
+      "label": "创建实例作用域",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 143,
+          "end_line": 149
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 274,
+          "end_line": 289
+        }
+      ]
+    },
+    {
+      "id": "react_loop_inbox__session_iface",
+      "from": "react_loop_inbox",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "记录队列变更",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 301,
+          "end_line": 315
+        }
+      ]
+    },
+    {
+      "id": "agent_model__session_iface",
+      "from": "agent_model",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "选择变化时追加事件",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/model-selection.ts",
+          "line": 113,
+          "end_line": 116
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "发送与唤醒",
+      "items": [
+        "followup 请求下一回合，steer 请求下一步，二者都会唤醒驱动。inject 只排入下一步。",
+        "驱动已收到取消信号时，要求唤醒的新消息改投下一回合。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "状态读法",
+      "items": [
+        "维护期对外显示 idle。取消默认清空待处理消息，keepInbox 允许保留队列。"
+      ]
+    }
+  ]
+}

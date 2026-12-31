@@ -1,0 +1,682 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "participants": [
+    {
+      "id": "client",
+      "type": "frontend",
+      "label": "调用方与订阅者",
+      "sublabel": "输入 · 状态 · 实时帧",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 474
+        }
+      ]
+    },
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "回合驱动",
+      "sublabel": "ReactLoopAgent",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 110,
+          "end_line": 125
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "type": "messagebus",
+      "label": "收件箱",
+      "sublabel": "next-step · next-turn",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 138,
+          "end_line": 166
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 182,
+          "end_line": 207
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "批次调度器",
+      "sublabel": "准备 · 排序 · 提交",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 89
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "recovery",
+      "type": "backend",
+      "label": "缺失结果恢复",
+      "sublabel": "ToolCallRecovery",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 100,
+          "end_line": 143
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 151,
+          "end_line": 184
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "database",
+      "label": "Session 日志",
+      "sublabel": "事件 · 消息历史",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 675,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 746
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 260
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 358,
+      "label": "01　中断发生前，步骤是否已开启"
+    },
+    {
+      "from": 374,
+      "to": 540,
+      "label": "02A　仅主动取消时执行"
+    },
+    {
+      "from": 556,
+      "to": 910,
+      "label": "02B　仅已开步骤需要收尾"
+    },
+    {
+      "from": 926,
+      "to": 1218,
+      "label": "03　已开启的回合统一收尾"
+    },
+    {
+      "from": 1234,
+      "to": 1369,
+      "label": "04　另一路径 · 重新挂载已中断的会话"
+    }
+  ],
+  "messages": [
+    {
+      "id": "claim",
+      "from": "driver",
+      "to": "inbox",
+      "y": 185,
+      "label": "审查前认领本步输入",
+      "variant": "default",
+      "note": "若在 step/start 前抛错或取消，无需关闭步骤。取消走 02A，其他错误走 03。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 303
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "started",
+      "from": "driver",
+      "to": "session",
+      "y": 248,
+      "label": "获准开步时写 step/start",
+      "variant": "default",
+      "note": "此时认领已结清。驱动开始跟踪本 Session 的提交事件。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 358
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "observe",
+      "from": "session",
+      "to": "recovery",
+      "y": 311,
+      "label": "跟踪回复中的工具调用和已有结果",
+      "variant": "dashed",
+      "note": "仅匹配当前轮次与步骤且追加到消息历史的结果才会消除待答项。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 355,
+          "end_line": 358
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 116,
+          "end_line": 145
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "from": "client",
+      "to": "driver",
+      "y": 399,
+      "label": "cancel 取消当前活动",
+      "variant": "security",
+      "note": "默认清空收件箱。keepInbox 为真时跳过清理，保留队列。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 194,
+          "end_line": 204
+        }
+      ]
+    },
+    {
+      "id": "clear",
+      "from": "driver",
+      "to": "inbox",
+      "y": 462,
+      "label": "默认丢弃当前认领并清空队列",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 194,
+          "end_line": 204
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 188,
+          "end_line": 193
+        }
+      ]
+    },
+    {
+      "id": "clear-log",
+      "from": "inbox",
+      "to": "session",
+      "y": 493,
+      "label": "有内容时先清步队列，再清轮队列",
+      "variant": "default",
+      "note": "即使队列写入失败，也会尝试中止活动。随后按所处阶段选择分支。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 188,
+          "end_line": 193
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 286,
+          "end_line": 312
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 194,
+          "end_line": 204
+        }
+      ]
+    },
+    {
+      "id": "batch-cancel",
+      "from": "tools",
+      "to": "driver",
+      "y": 581,
+      "label": "批次取消，排空在途并补记跳过项",
+      "variant": "return",
+      "note": "取消正常返回批次时，先接收上下文，再关闭步骤并检查信号。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 198,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 385
+        }
+      ]
+    },
+    {
+      "id": "batch-fail",
+      "from": "tools",
+      "to": "driver",
+      "y": 644,
+      "label": "调度失败，抛出包含部分结果的异常",
+      "variant": "security",
+      "note": "与上一条互斥。已提交的上下文仍要入队。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 87,
+          "end_line": 90
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 214,
+          "end_line": 218
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 602,
+          "end_line": 608
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "from": "driver",
+      "to": "inbox",
+      "y": 707,
+      "label": "如有附加上下文则排入 next-step",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 260,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "from": "driver",
+      "to": "recovery",
+      "y": 738,
+      "label": "仅步骤抛错时查询未答调用",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 362,
+          "end_line": 379
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 151,
+          "end_line": 170
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "from": "recovery",
+      "to": "driver",
+      "y": 769,
+      "label": "按回复顺序构造缺失的错误结果",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "fill",
+      "from": "driver",
+      "to": "session",
+      "y": 800,
+      "label": "仅补写尚未回答的 tool/result",
+      "variant": "default",
+      "note": "有调用序号时建立关联。若补写失败，合并原始错误与恢复错误。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 377
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 165,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "end-step",
+      "from": "driver",
+      "to": "session",
+      "y": 863,
+      "label": "停止跟踪后尝试写 step/end",
+      "variant": "emphasis",
+      "note": "若停止监听器抛错，步骤已经关闭，直接进入 03。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 390
+        }
+      ],
+      "detail": "若模型请求阶段抛错，直接查询未答调用。若工具批次正常响应取消，步骤可以直接关闭。"
+    },
+    {
+      "id": "return",
+      "from": "driver",
+      "to": "inbox",
+      "y": 951,
+      "label": "尝试归还未开步且未丢弃的认领",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 410
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 158,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "prepend",
+      "from": "inbox",
+      "to": "session",
+      "y": 982,
+      "label": "去重后插回 next-turn 队首",
+      "variant": "default",
+      "note": "已开步、已清除或已排队的消息不会重复插入。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 164,
+          "end_line": 193
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "error",
+      "from": "driver",
+      "to": "client",
+      "y": 1045,
+      "label": "非取消错误才报告 agent/error",
+      "variant": "dashed",
+      "note": "归还本身抛错时，即使正在取消，也会单独报告归还错误。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 268,
+          "end_line": 274
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "turn-end",
+      "from": "driver",
+      "to": "session",
+      "y": 1108,
+      "label": "尝试写 turn/end 并记录原因",
+      "variant": "emphasis",
+      "note": "本地信号已取消记 aborted，否则记 error。写入失败另报 agent/error。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 418
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "from": "driver",
+      "to": "client",
+      "y": 1171,
+      "label": "退出当前驱动，发布 idle",
+      "variant": "dashed",
+      "note": "取消后新到的唤醒若仍有效且有待办，可重新启动。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 165
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 246
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "from": "driver",
+      "to": "inbox",
+      "y": 1259,
+      "label": "会话公布后调用 restoreInterrupted",
+      "variant": "default",
+      "note": "仅恢复中断轮遗留的未开步认领。继承父会话的分支会清除此类认领。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 367,
+          "end_line": 386
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 164,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "restore-queue",
+      "from": "inbox",
+      "to": "session",
+      "y": 1322,
+      "label": "有遗留项才去重并写回队首",
+      "variant": "emphasis",
+      "note": "归还本身不请求唤醒。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 118
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 168,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 310
+        }
+      ]
+    }
+  ],
+  "activations": [
+    {
+      "participant": "driver",
+      "from": 183,
+      "to": 1175,
+      "type": "backend"
+    },
+    {
+      "participant": "inbox",
+      "from": 183,
+      "to": 200,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 246,
+      "to": 263,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 460,
+      "to": 497,
+      "type": "messagebus"
+    },
+    {
+      "participant": "inbox",
+      "from": 705,
+      "to": 722,
+      "type": "messagebus"
+    },
+    {
+      "participant": "recovery",
+      "from": 736,
+      "to": 773,
+      "type": "backend"
+    },
+    {
+      "participant": "session",
+      "from": 798,
+      "to": 815,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 861,
+      "to": 878,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 949,
+      "to": 986,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 1106,
+      "to": 1123,
+      "type": "database"
+    },
+    {
+      "participant": "inbox",
+      "from": 1257,
+      "to": 1326,
+      "type": "messagebus"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "取消与失败按本地信号区分",
+      "items": [
+        "模型返回 aborted 仍可进入请求结束钩子。回合只有在本地信号已中止时才以 aborted 结束。",
+        "流中取消的内容保存规则见主图的「模型服务」。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "哪些边界已经开启",
+      "items": [
+        "turn/start 写入失败会报告错误，未开启的回合不补 turn/end。普通拒绝或首步为空走提前结束路径，不归还认领。",
+        "步骤已关闭后不会再次关闭。04 展示重新挂载，独立于当前驱动的退出。"
+      ]
+    }
+  ],
+  "meta": {
+    "title": "回合中断 · 取消与失败恢复",
+    "locale": "zh-CN",
+    "output": ".archify/sequence-dsh-20261229-172500/dsh-recovery.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-sequence.html"
+  }
+}

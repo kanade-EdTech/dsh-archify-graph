@@ -1,0 +1,916 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "DeepSeek Harness 数据流总览",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/dsh-dataflow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    }
+  },
+  "stages": [
+    {
+      "label": "输入来源"
+    },
+    {
+      "label": "认领与决策"
+    },
+    {
+      "label": "请求、日志与结果"
+    },
+    {
+      "label": "执行与分发"
+    },
+    {
+      "label": "接口与输出"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "clients",
+      "label": "用户输入",
+      "sublabel": "CLI、Web 与 SDK",
+      "type": "frontend",
+      "detail": "入口图覆盖 headless、Web 与桌面主会话、TypeScript 和 Python SDK。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 403,
+          "end_line": 411
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 408
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 371,
+          "end_line": 382
+        }
+      ],
+      "href": "entry.html",
+      "row": 1
+    },
+    {
+      "stage": 0,
+      "id": "prompt-sources",
+      "label": "提示与工具源",
+      "sublabel": "指令、变量与声明",
+      "type": "backend",
+      "detail": "按作用域收集注册项和工具声明。",
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 739,
+          "end_line": 749
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 784,
+          "end_line": 808
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 828,
+          "end_line": 836
+        }
+      ],
+      "href": "request.html",
+      "row": 2
+    },
+    {
+      "stage": 1,
+      "id": "inbox",
+      "label": "收件箱",
+      "sublabel": "下一轮与下一步",
+      "type": "messagebus",
+      "detail": "队列变更写入会话，投影保留未处理输入和认领状态。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 187
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 94,
+          "end_line": 111
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        }
+      ],
+      "href": "inbox.html",
+      "row": 1
+    },
+    {
+      "stage": 1,
+      "id": "pre-step",
+      "label": "步前准备与决策",
+      "sublabel": "先组装再判断",
+      "type": "security",
+      "detail": "固定模型和工具快照后组装提示，再由 agent/pre-step 放行、改写或拒绝。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        }
+      ],
+      "href": "inbox.html",
+      "row": 2
+    },
+    {
+      "stage": 2,
+      "id": "assembler",
+      "label": "构建模型请求",
+      "sublabel": "先记输入再读历史",
+      "type": "backend",
+      "detail": "每次尝试刷新上下文，按需记录请求头和上下文，冻结当前消息与配置。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 669,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        }
+      ],
+      "href": "request.html",
+      "row": 2
+    },
+    {
+      "stage": 2,
+      "id": "session-log",
+      "label": "会话事件日志",
+      "sublabel": "追加与历史派生",
+      "type": "database",
+      "detail": "模型读取当前有效消息。控制事件和仅供诊断的尝试仍保留在日志中。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 481,
+          "end_line": 494
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 608
+        }
+      ],
+      "href": "history.html",
+      "row": 1
+    },
+    {
+      "stage": 3,
+      "id": "llm-runtime",
+      "label": "模型调用与结算",
+      "sublabel": "流块、重试与取消",
+      "type": "backend",
+      "detail": "运行时分派模型请求，循环根据结束原因、策略和中断情况选择消息或尝试记录。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 496
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 544
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 591
+        }
+      ],
+      "href": "attempt.html",
+      "row": 2
+    },
+    {
+      "stage": 3,
+      "id": "tool-pipeline",
+      "label": "工具执行",
+      "sublabel": "审批、守卫与结果",
+      "type": "security",
+      "detail": "按调用顺序提交结果。未结束本轮时继续请求。点击工具图的“执行工具”可查看子代理委托。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 590,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 346
+        }
+      ],
+      "href": "tools.html",
+      "row": 3
+    },
+    {
+      "stage": 3,
+      "id": "projections",
+      "label": "会话投影",
+      "sublabel": "按事件更新状态",
+      "type": "backend",
+      "detail": "同步推进已注册状态，向订阅者发布可提供给客户端的变更。",
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 407,
+          "end_line": 411
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 657,
+          "end_line": 687
+        }
+      ],
+      "href": "follow.html",
+      "row": 1
+    },
+    {
+      "stage": 3,
+      "id": "storage",
+      "label": "会话持久化",
+      "sublabel": "JSONL 或 SQLite",
+      "type": "backend",
+      "detail": "按已加载的后端和写句柄接收事件。检查点策略可等待排空，失败时停止继续委托。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 630
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1456,
+          "end_line": 1462
+        },
+        {
+          "path": "packages/session/session-checkpoint-policy/src/index.ts",
+          "line": 63,
+          "end_line": 82
+        }
+      ],
+      "href": "storage.html",
+      "row": 0
+    },
+    {
+      "stage": 4,
+      "id": "provider",
+      "label": "DeepSeek 接口",
+      "sublabel": "以 Messages 为例",
+      "type": "external",
+      "detail": "仅在使用此适配器时。专题图展开图片、扩展字段和响应流。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 137,
+          "end_line": 175
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 178,
+          "end_line": 196
+        }
+      ],
+      "href": "transport.html",
+      "row": 2
+    },
+    {
+      "stage": 4,
+      "id": "spill-store",
+      "label": "溢出文件",
+      "sublabel": "本地存储示例",
+      "type": "database",
+      "detail": "有预算且可保存时写入全文，结果可携带路径和预览。失败时保留原内容。",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 95,
+          "end_line": 120
+        },
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 142,
+          "end_line": 154
+        }
+      ],
+      "href": "spill.html",
+      "row": 3
+    },
+    {
+      "stage": 4,
+      "id": "live-stream",
+      "label": "客户端订阅",
+      "sublabel": "Web 与桌面端",
+      "type": "frontend",
+      "detail": "临时助手帧、按序事件以及投影快照通过相应订阅送达。",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 66,
+          "end_line": 76
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 37,
+          "end_line": 49
+        },
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 55,
+          "end_line": 74
+        }
+      ],
+      "href": "follow.html",
+      "row": 1
+    },
+    {
+      "stage": 4,
+      "id": "replay-fork",
+      "label": "打开与派生",
+      "sublabel": "读取、恢复或分叉",
+      "type": "backend",
+      "detail": "打开存储的会话后，按读写模式处理迁移和中断收尾。分叉继承选定前缀。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 33,
+          "end_line": 48
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 53,
+          "end_line": 84
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 431,
+          "end_line": 434
+        }
+      ],
+      "href": "recovery.html",
+      "row": 0
+    },
+    {
+      "id": "results",
+      "stage": 2,
+      "type": "frontend",
+      "label": "命令行与 SDK",
+      "sublabel": "运行结果",
+      "href": "results.html",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 395,
+          "end_line": 428
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 213,
+          "end_line": 223
+        }
+      ],
+      "row": 0
+    }
+  ],
+  "flows": [
+    {
+      "id": "clients-to-inbox",
+      "from": "clients",
+      "to": "inbox",
+      "label": "用户消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 408
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 376,
+          "end_line": 382
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 183
+        }
+      ]
+    },
+    {
+      "id": "inbox-to-pre-step",
+      "from": "inbox",
+      "to": "pre-step",
+      "label": "认领输入",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 305
+        }
+      ]
+    },
+    {
+      "id": "prompt-sources-to-pre-step",
+      "from": "prompt-sources",
+      "to": "pre-step",
+      "label": "提示与声明",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 795,
+          "end_line": 808
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 855,
+          "end_line": 866
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "id": "inbox-to-session-log",
+      "from": "inbox",
+      "to": "session-log",
+      "label": "队列变更",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 315
+        }
+      ]
+    },
+    {
+      "id": "pre-step-to-session-log",
+      "from": "pre-step",
+      "to": "session-log",
+      "label": "拒绝或首步为空",
+      "variant": "security",
+      "detail": "拒绝时以 blocked 结束本轮。首步放行消息为空时以 completed 结束，都不发起这一步的模型调用。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "pre-step-to-assembler",
+      "from": "pre-step",
+      "to": "assembler",
+      "label": "放行并开步",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 448
+        }
+      ]
+    },
+    {
+      "id": "assembler-to-session-log",
+      "from": "assembler",
+      "to": "session-log",
+      "label": "输入与请求记录",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 447,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 679,
+          "end_line": 709
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 727
+        }
+      ]
+    },
+    {
+      "id": "session-log-to-assembler",
+      "from": "session-log",
+      "to": "assembler",
+      "label": "历史与工具记录",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 564,
+          "end_line": 573
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 583,
+          "end_line": 603
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        }
+      ]
+    },
+    {
+      "id": "assembler-to-llm-runtime",
+      "from": "assembler",
+      "to": "llm-runtime",
+      "label": "冻结请求",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 481
+        }
+      ]
+    },
+    {
+      "id": "llm-runtime-to-provider",
+      "from": "llm-runtime",
+      "to": "provider",
+      "label": "选用时发请求",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 80,
+          "end_line": 84
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 137,
+          "end_line": 175
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1106,
+          "end_line": 1134
+        }
+      ],
+      "detail": "仅选用 DeepSeek 适配器时，按模型能力投影后发送。"
+    },
+    {
+      "id": "provider-to-llm-runtime",
+      "from": "provider",
+      "to": "llm-runtime",
+      "label": "响应流或错误",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 176,
+          "end_line": 196
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1140,
+          "end_line": 1164
+        }
+      ]
+    },
+    {
+      "id": "llm-runtime-to-session-log",
+      "from": "llm-runtime",
+      "to": "session-log",
+      "label": "消息或尝试",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 515,
+          "end_line": 544
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 587
+        }
+      ]
+    },
+    {
+      "id": "llm-runtime-to-tool-pipeline",
+      "from": "llm-runtime",
+      "to": "tool-pipeline",
+      "label": "可执行调用块",
+      "variant": "emphasis",
+      "detail": "保留回复且未达输出上限，才筛选工具调用。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "tool-pipeline-to-session-log",
+      "from": "tool-pipeline",
+      "to": "session-log",
+      "label": "调用与结果",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "tool-pipeline-to-spill-store",
+      "from": "tool-pipeline",
+      "to": "spill-store",
+      "label": "超限且可保存",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 95,
+          "end_line": 107
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 134,
+          "end_line": 142
+        },
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 142,
+          "end_line": 154
+        }
+      ]
+    },
+    {
+      "id": "session-log-to-storage",
+      "from": "session-log",
+      "to": "storage",
+      "label": "有写句柄时入队",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "line": 618,
+          "end_line": 630
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1456,
+          "end_line": 1462
+        }
+      ]
+    },
+    {
+      "id": "storage-to-replay-fork",
+      "from": "storage",
+      "to": "replay-fork",
+      "label": "选定会话历史",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 63,
+          "end_line": 84
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 104
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 33,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "session-log-to-projections",
+      "from": "session-log",
+      "to": "projections",
+      "label": "提交的事件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 407,
+          "end_line": 411
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        }
+      ]
+    },
+    {
+      "id": "projections-to-live-stream",
+      "from": "projections",
+      "to": "live-stream",
+      "label": "基线与变更",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/control.ts",
+          "line": 43,
+          "end_line": 75
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 675,
+          "end_line": 688
+        }
+      ]
+    },
+    {
+      "id": "llm-runtime-to-live-stream",
+      "from": "llm-runtime",
+      "to": "live-stream",
+      "label": "临时助手帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 485
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 66,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "session-log-to-live-stream",
+      "from": "session-log",
+      "to": "live-stream",
+      "label": "按序事件",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 37,
+          "end_line": 49
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 66,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "session-log-to-results",
+      "from": "session-log",
+      "to": "results",
+      "label": "当前运行事件",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 395,
+          "end_line": 401
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 190,
+          "end_line": 204
+        }
+      ]
+    },
+    {
+      "id": "tool-pipeline-to-inbox",
+      "from": "tool-pipeline",
+      "to": "inbox",
+      "label": "附加上下文",
+      "variant": "default",
+      "detail": "工具批次的额外上下文进入下一步队列。批次抛出 ToolBatchExecutionError 时也保留已收集的部分上下文。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 262,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 607
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "从第一条消息开始",
+      "items": [
+        "点击总图任一节点打开专题图。按住 Alt 点击可查看说明和代码。",
+        "先从用户输入读到模型请求，再跟随回复与工具结果回到会话日志。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "下一次请求读什么",
+      "items": [
+        "会话日志保留已提交的尝试。只有进入有效消息序列的内容才会进入模型历史。",
+        "工具结果经日志供后续请求读取，附加上下文进入下一步队列。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "实时显示与保存",
+      "items": [
+        "客户端可先看到增量，再收到已提交记录。会话提交、磁盘同步和远端日志确认分别发生。",
+        "模型接口以 DeepSeek 为例。可选上传条件见接口图中的请求扩展。"
+      ]
+    }
+  ]
+}

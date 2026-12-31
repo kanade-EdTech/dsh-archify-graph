@@ -1,0 +1,1355 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "participants": [
+    {
+      "id": "client",
+      "type": "frontend",
+      "label": "调用方与订阅者",
+      "sublabel": "查看唤醒与换轮",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 474
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        }
+      ],
+      "href": "dsh-turn.html"
+    },
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "回合驱动",
+      "sublabel": "查看取消与恢复",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 110,
+          "end_line": 125
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 566
+        }
+      ],
+      "href": "dsh-recovery.html",
+      "detail": "ReactLoopAgent 管理回合和步骤，区分同一步重试、下一步和下一轮。"
+    },
+    {
+      "id": "hooks",
+      "type": "security",
+      "label": "插件与策略",
+      "sublabel": "审查 · 执行 · 停止通知",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 315
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 441,
+          "end_line": 487
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 493
+        }
+      ]
+    },
+    {
+      "id": "prompt",
+      "type": "messagebus",
+      "label": "提示词服务",
+      "sublabel": "组装 · 刷新上下文",
+      "sources": [
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 685,
+          "end_line": 714
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 860,
+          "end_line": 880
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "模型服务",
+      "sublabel": "查看请求与重试",
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 983
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1184,
+          "end_line": 1198
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 569
+        }
+      ],
+      "href": "dsh-attempt.html"
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "工具批次",
+      "sublabel": "查看审批与调度",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 89
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 160
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 344
+        }
+      ],
+      "href": "dsh-batch.html"
+    },
+    {
+      "id": "session",
+      "type": "database",
+      "label": "Session 日志",
+      "sublabel": "事件 · 消息历史",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 675,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 746
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 260
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 360,
+      "label": "01　输入与唤醒"
+    },
+    {
+      "from": 376,
+      "to": 733,
+      "label": "02　每一步都重新审查输入"
+    },
+    {
+      "from": 749,
+      "to": 980,
+      "label": "03　每次尝试都重新准备请求"
+    },
+    {
+      "from": 996,
+      "to": 1536,
+      "label": "04　流式输出与重试"
+    },
+    {
+      "from": 1552,
+      "to": 2001,
+      "label": "05　仅处理未截断的工具调用"
+    },
+    {
+      "from": 2017,
+      "to": 2340,
+      "label": "06　续步、换轮或退出"
+    }
+  ],
+  "messages": [
+    {
+      "id": "followup-wakeup",
+      "from": "client",
+      "to": "driver",
+      "y": 185,
+      "label": "followup、steer 或 inject",
+      "variant": "emphasis",
+      "note": "followup 和 steer 请求唤醒。inject 只入队，等待后续认领。",
+      "detail": "followup 排下一轮，steer 和 inject 排下一步。活动已取消时，带唤醒的新输入改排下一轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        }
+      ]
+    },
+    {
+      "id": "queued",
+      "from": "driver",
+      "to": "session",
+      "y": 248,
+      "label": "记录 agent/inbox/spliced",
+      "variant": "default",
+      "note": "已有驱动自行取件。维护或取消期间可暂存唤醒。空闲时可调用 wake。",
+      "detail": "主图合并展示驱动与收件箱的操作。实际由收件箱追加队列事件，详见「调用方与订阅者」。显式 wake() 要求有待办。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 168,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "status-running",
+      "from": "driver",
+      "to": "client",
+      "y": 311,
+      "label": "启动驱动时发布 running",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 154,
+          "end_line": 165
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 237,
+          "end_line": 258
+        }
+      ]
+    },
+    {
+      "id": "turn-start",
+      "from": "driver",
+      "to": "session",
+      "y": 342,
+      "label": "turn/start 开启新回合",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 336
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "from": "driver",
+      "to": "session",
+      "y": 401,
+      "label": "认领本步输入，记录队列变化",
+      "variant": "default",
+      "note": "取全部 next-step，首步再取至多一条 next-turn。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 301
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 201,
+          "end_line": 206
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "prompt-assemble",
+      "from": "driver",
+      "to": "prompt",
+      "y": 464,
+      "label": "固定模型与工具，组装提示词",
+      "variant": "emphasis",
+      "note": "没有模型选择或组装抛错时，转入异常收尾。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 302
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 722,
+          "end_line": 739
+        }
+      ]
+    },
+    {
+      "id": "assembly",
+      "from": "prompt",
+      "to": "driver",
+      "y": 527,
+      "label": "返回本步提示词组装结果",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 300,
+          "end_line": 311
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 860,
+          "end_line": 866
+        }
+      ]
+    },
+    {
+      "id": "pre-step-guard",
+      "from": "driver",
+      "to": "hooks",
+      "y": 558,
+      "label": "agent/pre-step",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 314
+        }
+      ]
+    },
+    {
+      "id": "pre-step-decision",
+      "from": "hooks",
+      "to": "driver",
+      "y": 589,
+      "label": "enter 或 reject",
+      "variant": "return",
+      "note": "拒绝记 blocked，空首步记 completed。",
+      "detail": "首步获准但无消息时按 completed 直接退出。已有结束原因且续步审查后无消息，保留原原因并正常关轮。仍欠模型答复时，空输入也可开步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 303,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 340,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "id": "early-close",
+      "from": "driver",
+      "to": "session",
+      "y": 652,
+      "label": "拒绝或首步为空，写 turn/end",
+      "variant": "security",
+      "note": "这两种情况退出驱动，不推进队列。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 341,
+          "end_line": 351
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        }
+      ]
+    },
+    {
+      "id": "step-start",
+      "from": "driver",
+      "to": "session",
+      "y": 715,
+      "label": "step/start 并跟踪未答工具调用",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 103,
+          "end_line": 111
+        }
+      ]
+    },
+    {
+      "id": "agent-request-hook",
+      "from": "driver",
+      "to": "hooks",
+      "y": 774,
+      "label": "agent/request 解析配置",
+      "variant": "security",
+      "detail": "本步的服务商、模型与推理强度必须保持不变。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 625,
+          "end_line": 644
+        }
+      ]
+    },
+    {
+      "id": "prepare-call",
+      "from": "driver",
+      "to": "llm",
+      "y": 805,
+      "label": "prepareCall 绑定适配器",
+      "variant": "default",
+      "note": "缺少适配器时仍可交给流中间件。其他准备错误终止本步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 645,
+          "end_line": 656
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 963,
+          "end_line": 980
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "from": "driver",
+      "to": "prompt",
+      "y": 868,
+      "label": "refreshContext 刷新运行信息",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 443
+        },
+        {
+          "path": "packages/core/system-prompt/src/index.ts",
+          "line": 685,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "commit-inputs",
+      "from": "driver",
+      "to": "session",
+      "y": 899,
+      "label": "按需写系统消息、输入和请求元数据",
+      "variant": "emphasis",
+      "note": "普通输入仅首试写入。重试可刷新运行信息或重建系统消息。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 675,
+          "end_line": 710
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 728
+        }
+      ]
+    },
+    {
+      "id": "derive",
+      "from": "session",
+      "to": "driver",
+      "y": 962,
+      "label": "返回派生消息和工具历史",
+      "variant": "return",
+      "detail": "驱动冻结请求头、消息与消息数组，再构造只读请求。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 728,
+          "end_line": 747
+        }
+      ]
+    },
+    {
+      "id": "llm-stream-call",
+      "from": "driver",
+      "to": "llm",
+      "y": 1021,
+      "label": "发起 llm/stream",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 477,
+          "end_line": 483
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1188,
+          "end_line": 1197
+        }
+      ]
+    },
+    {
+      "id": "start-frame",
+      "from": "driver",
+      "to": "client",
+      "y": 1052,
+      "label": "发布 start 帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 483
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 49,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "llm-stream-chunk",
+      "from": "llm",
+      "to": "driver",
+      "y": 1083,
+      "label": "逐块返回 StreamChunk",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 483,
+          "end_line": 489
+        }
+      ]
+    },
+    {
+      "id": "assistant-stream-push",
+      "from": "driver",
+      "to": "client",
+      "y": 1114,
+      "label": "逐块发布 chunk 帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 485
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 60,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "failed-attempt",
+      "from": "driver",
+      "to": "session",
+      "y": 1145,
+      "label": "失败终态先写 assistant/attempt",
+      "variant": "security",
+      "note": "仅 error 或 aborted，且本地未取消。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 488,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 545
+        }
+      ]
+    },
+    {
+      "id": "failed-end",
+      "from": "driver",
+      "to": "client",
+      "y": 1208,
+      "label": "仅已记录的失败发布 end 帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 490,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "request-finish-hook",
+      "from": "driver",
+      "to": "hooks",
+      "y": 1239,
+      "label": "agent/request-finish",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 496,
+          "end_line": 511
+        }
+      ]
+    },
+    {
+      "id": "request-finish-decision",
+      "from": "hooks",
+      "to": "driver",
+      "y": 1270,
+      "label": "retry 或默认 undefined",
+      "variant": "return",
+      "note": "未重试的失败抛出 LlmError，结束本步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 509,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 569
+        }
+      ],
+      "detail": "retry 先确保本次尝试已记录。默认 undefined 对其他终态保留本次响应。"
+    },
+    {
+      "id": "retry",
+      "from": "driver",
+      "to": "session",
+      "y": 1333,
+      "label": "重试时仅补记未结算的 attempt",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 566
+        }
+      ],
+      "detail": "只在尚未提交该尝试时写入 assistant/attempt。已有结束帧的失败直接进入重发准备。"
+    },
+    {
+      "id": "retry-end",
+      "from": "driver",
+      "to": "client",
+      "y": 1364,
+      "label": "仅新补记的尝试发布 end 帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 561
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "pre-resend",
+      "from": "driver",
+      "to": "hooks",
+      "y": 1395,
+      "label": "如有 beforeResend 则等待",
+      "variant": "default",
+      "note": "未取消且准备成功，回到 03，不开新步。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 566
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 435,
+          "end_line": 448
+        }
+      ]
+    },
+    {
+      "id": "assistant-message-log",
+      "from": "driver",
+      "to": "session",
+      "y": 1458,
+      "label": "保留响应时写 assistant/message",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 570,
+          "end_line": 591
+        }
+      ]
+    },
+    {
+      "id": "end-frame",
+      "from": "driver",
+      "to": "client",
+      "y": 1489,
+      "label": "保留消息提交后发布 end 帧",
+      "variant": "dashed",
+      "detail": "每次成功提交 attempt 也会立即发布自己的 end 帧，具体顺序见模型服务分图。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 598
+        }
+      ],
+      "note": "max-tokens 或无调用跳至 06。"
+    },
+    {
+      "id": "tools-execute",
+      "from": "driver",
+      "to": "tools",
+      "y": 1577,
+      "label": "提交批次与并发上限",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 590,
+          "end_line": 598
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 79
+        }
+      ]
+    },
+    {
+      "id": "tools-call",
+      "from": "tools",
+      "to": "session",
+      "y": 1608,
+      "label": "逐项先写 tool/call",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 159
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 245
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 317
+        }
+      ],
+      "detail": "每个工具调用各有自己的调用和结果记录。下方展开单项调用，整批结果按模型顺序提交。"
+    },
+    {
+      "id": "tool-policy",
+      "from": "tools",
+      "to": "hooks",
+      "y": 1639,
+      "label": "前置策略，按需审批",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 313,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 596
+        }
+      ]
+    },
+    {
+      "id": "tool-decision",
+      "from": "hooks",
+      "to": "tools",
+      "y": 1670,
+      "label": "返回策略决策，获准后再查守卫",
+      "variant": "return",
+      "note": "拒绝或拦截跳过执行，进入后置复核。准备阶段的最终错误直接定案。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 174
+        }
+      ]
+    },
+    {
+      "id": "execute",
+      "from": "tools",
+      "to": "hooks",
+      "y": 1733,
+      "label": "仅放行项调用 tools/execute",
+      "variant": "emphasis",
+      "note": "只有明确并发安全的工具可重叠执行。独占调用等待在途任务。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 445
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 162,
+          "end_line": 179
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 213
+        }
+      ]
+    },
+    {
+      "id": "tool-outcome",
+      "from": "hooks",
+      "to": "tools",
+      "y": 1796,
+      "label": "返回工具输出或单项错误",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 387,
+          "end_line": 398
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 445
+        }
+      ]
+    },
+    {
+      "id": "post",
+      "from": "tools",
+      "to": "hooks",
+      "y": 1827,
+      "label": "仅 post-result 经过后置复核",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 604,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "observe",
+      "from": "tools",
+      "to": "hooks",
+      "y": 1858,
+      "label": "定案后通知 tools/result 观察者",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 504,
+          "end_line": 518
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 529,
+          "end_line": 549
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        }
+      ]
+    },
+    {
+      "id": "tools-log-result",
+      "from": "tools",
+      "to": "session",
+      "y": 1889,
+      "label": "按模型顺序写 tool/result",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 143
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        }
+      ]
+    },
+    {
+      "id": "tools-return",
+      "from": "tools",
+      "to": "driver",
+      "y": 1920,
+      "label": "返回批次结果、结束标志和上下文",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 277,
+          "end_line": 279
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 87,
+          "end_line": 90
+        }
+      ],
+      "note": "调度失败时仍保留已提交的上下文，重抛原始错误，转异常收尾。"
+    },
+    {
+      "id": "extra",
+      "from": "driver",
+      "to": "session",
+      "y": 1983,
+      "label": "附加上下文如有则排入 next-step",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 606
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 315
+        }
+      ]
+    },
+    {
+      "id": "step-end",
+      "from": "driver",
+      "to": "session",
+      "y": 2042,
+      "label": "step/end 关闭本步",
+      "variant": "emphasis",
+      "note": "仍需模型答复或已有步内输入，回到 02。否则通知停止监听器。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 359,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "turn-stopping",
+      "from": "driver",
+      "to": "hooks",
+      "y": 2105,
+      "label": "可停止且步队列空时通知 turn-stopping",
+      "variant": "security",
+      "detail": "agent/turn-stopping 只在已有结束原因且 next-step 为空时触发。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 387
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "steered",
+      "from": "hooks",
+      "to": "driver",
+      "y": 2136,
+      "label": "可选 steer 追加本轮输入",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 181,
+          "end_line": 183
+        }
+      ]
+    },
+    {
+      "id": "stopped",
+      "from": "hooks",
+      "to": "driver",
+      "y": 2167,
+      "label": "串行通知完成，复查 next-step",
+      "variant": "return",
+      "note": "有输入回到 02，沿用本轮。监听器抛错或取消则转异常收尾。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 383,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 470,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "turn-end",
+      "from": "driver",
+      "to": "session",
+      "y": 2230,
+      "label": "复查仍为空才提交 turn/end",
+      "variant": "emphasis",
+      "note": "仍有待办则保持 running，重置步号并回到 01 的 turn/start。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 383,
+          "end_line": 388
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 425
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 287
+        }
+      ]
+    },
+    {
+      "id": "status-idle",
+      "from": "driver",
+      "to": "client",
+      "y": 2293,
+      "label": "驱动退出时发布 idle",
+      "variant": "dashed",
+      "note": "暂存的唤醒仍有待办时，可再次启动驱动。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 158,
+          "end_line": 165
+        }
+      ]
+    }
+  ],
+  "activations": [
+    {
+      "participant": "driver",
+      "from": 309,
+      "to": 2297,
+      "type": "backend"
+    },
+    {
+      "participant": "session",
+      "from": 246,
+      "to": 263,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 340,
+      "to": 357,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 399,
+      "to": 416,
+      "type": "database"
+    },
+    {
+      "participant": "prompt",
+      "from": 462,
+      "to": 531,
+      "type": "messagebus"
+    },
+    {
+      "participant": "hooks",
+      "from": 556,
+      "to": 593,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 713,
+      "to": 730,
+      "type": "database"
+    },
+    {
+      "participant": "hooks",
+      "from": 772,
+      "to": 789,
+      "type": "security"
+    },
+    {
+      "participant": "llm",
+      "from": 803,
+      "to": 820,
+      "type": "cloud"
+    },
+    {
+      "participant": "prompt",
+      "from": 866,
+      "to": 883,
+      "type": "messagebus"
+    },
+    {
+      "participant": "session",
+      "from": 897,
+      "to": 966,
+      "type": "database"
+    },
+    {
+      "participant": "llm",
+      "from": 1019,
+      "to": 1087,
+      "type": "cloud"
+    },
+    {
+      "participant": "session",
+      "from": 1143,
+      "to": 1160,
+      "type": "database"
+    },
+    {
+      "participant": "hooks",
+      "from": 1237,
+      "to": 1274,
+      "type": "security"
+    },
+    {
+      "participant": "hooks",
+      "from": 1393,
+      "to": 1410,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 1456,
+      "to": 1473,
+      "type": "database"
+    },
+    {
+      "participant": "tools",
+      "from": 1575,
+      "to": 1924,
+      "type": "backend"
+    },
+    {
+      "participant": "session",
+      "from": 1606,
+      "to": 1623,
+      "type": "database"
+    },
+    {
+      "participant": "hooks",
+      "from": 1637,
+      "to": 1674,
+      "type": "security"
+    },
+    {
+      "participant": "hooks",
+      "from": 1731,
+      "to": 1800,
+      "type": "security"
+    },
+    {
+      "participant": "hooks",
+      "from": 1825,
+      "to": 1842,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 1887,
+      "to": 1904,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 1981,
+      "to": 1998,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 2040,
+      "to": 2057,
+      "type": "database"
+    },
+    {
+      "participant": "hooks",
+      "from": 2103,
+      "to": 2171,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 2228,
+      "to": 2245,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "点击图头打开分图",
+      "items": [
+        "「调用方与订阅者」查看唤醒与换轮，「回合驱动」查看取消与恢复。",
+        "「模型服务」查看重试与流结算，「工具批次」查看审批、执行和提交。纵向间距不表示耗时。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "谁决定下一步",
+      "items": [
+        "普通工具结果仍需模型答复。工具声明 concludesTurn 后，已排队的 next-step 输入仍会触发续步。",
+        "本轮触及 max-tokens 后，后续步骤正常完成也保留该原因。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "异常时怎样退出",
+      "items": [
+        "步骤抛错时先尝试补齐缺失的工具结果，再写 step/end。只有尚未开步且未丢弃的认领可以归还。",
+        "回合取消记 aborted，其他轮内异常记 error。两者都退出当前驱动。"
+      ]
+    }
+  ],
+  "meta": {
+    "title": "DeepSeek Harness · 从入队到空闲",
+    "locale": "zh-CN",
+    "output": ".archify/sequence-dsh-20261229-172500/dsh-sequence.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    }
+  }
+}

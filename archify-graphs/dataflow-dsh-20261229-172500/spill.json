@@ -1,0 +1,617 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "工具结果的溢出、回退与回读",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/spill.html",
+    "parentHref": "dsh-dataflow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    }
+  },
+  "stages": [
+    {
+      "label": "策略输入"
+    },
+    {
+      "label": "预算检查"
+    },
+    {
+      "label": "本地保存"
+    },
+    {
+      "label": "内容选择与回读"
+    },
+    {
+      "label": "调用结果"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "candidate",
+      "stage": 0,
+      "type": "backend",
+      "label": "后处理决策",
+      "sublabel": "普通工具调用",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 604,
+          "end_line": 619
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 134,
+          "end_line": 143
+        }
+      ],
+      "detail": "只追踪顶层工具的展示内容。上游可提供替换内容，未提供时使用原结果。"
+    },
+    {
+      "id": "budget",
+      "stage": 0,
+      "type": "security",
+      "label": "内联预算",
+      "sublabel": "maxInlineTokens",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 49,
+          "end_line": 55
+        }
+      ],
+      "detail": "省略配置时不安装策略。启用时预算必须为非负安全整数。"
+    },
+    {
+      "id": "images",
+      "stage": 0,
+      "type": "backend",
+      "label": "图片计价",
+      "sublabel": "当前模型",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 58,
+          "end_line": 75
+        }
+      ],
+      "detail": "按图片视觉成本和描述文本估算。纯文本不需要模型图片计价。"
+    },
+    {
+      "id": "check",
+      "stage": 1,
+      "type": "security",
+      "label": "估算内容成本",
+      "sublabel": "文本与图片",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 94,
+          "end_line": 106
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 134,
+          "end_line": 142
+        }
+      ],
+      "detail": "只处理接受的、未替换程序值的文本或图片结果。read 的结果绕过本策略。"
+    },
+    {
+      "id": "save",
+      "stage": 2,
+      "type": "backend",
+      "label": "本地保存",
+      "sublabel": "spill-local",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 79,
+          "end_line": 107
+        },
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 142,
+          "end_line": 153
+        },
+        {
+          "path": "packages/spill/spill-local/src/store.ts",
+          "line": 109,
+          "end_line": 130
+        }
+      ],
+      "detail": "完整文本按会话写入独立文件。图片位置记录可读的只读附件路径、类型与尺寸。"
+    },
+    {
+      "id": "file",
+      "stage": 2,
+      "type": "database",
+      "label": "溢出文件",
+      "sublabel": "会话专属目录",
+      "sources": [
+        {
+          "path": "packages/spill/spill-local/src/store.ts",
+          "line": 109,
+          "end_line": 130
+        }
+      ],
+      "detail": "本地后端用随机文件名前缀和独占创建写入 UTF-8 文本。"
+    },
+    {
+      "id": "preview",
+      "stage": 3,
+      "type": "backend",
+      "label": "生成取回提示",
+      "sublabel": "可附首尾预览",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 108,
+          "end_line": 127
+        },
+        {
+          "path": "packages/spill/spill-policy/src/notice.ts",
+          "line": 21,
+          "end_line": 24
+        }
+      ],
+      "detail": "为提示和分隔符预留预算，再选择首尾内容。若没有可展示的片段，只保留提示。"
+    },
+    {
+      "id": "bypass",
+      "stage": 2,
+      "type": "backend",
+      "label": "保留原内容",
+      "sublabel": "不改上游决策",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 95,
+          "end_line": 99
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 128,
+          "end_line": 142
+        }
+      ],
+      "detail": "保存或计价等处理异常会记录警告。正常跳过不产生这类警告。"
+    },
+    {
+      "id": "out",
+      "stage": 4,
+      "type": "backend",
+      "label": "后处理结果",
+      "sublabel": "进入工具定稿",
+      "sources": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 141,
+          "end_line": 150
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 622,
+          "end_line": 640
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 484,
+          "end_line": 518
+        }
+      ],
+      "detail": "溢出只替换接受决策中的展示内容。最终结果还会经过工具自身的定稿逻辑。",
+      "href": "tools.html"
+    },
+    {
+      "id": "read",
+      "stage": 3,
+      "type": "backend",
+      "label": "后续调用 read",
+      "sublabel": "按需读取",
+      "sources": [
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 71,
+          "end_line": 85
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 161,
+          "end_line": 181
+        }
+      ],
+      "detail": "文件仍可访问且后续读取获准时，读取指定路径中的文本，按行数和字节上限返回窗口。"
+    },
+    {
+      "id": "request",
+      "stage": 2,
+      "type": "backend",
+      "label": "后续读取请求",
+      "sublabel": "路径与行范围",
+      "sources": [
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 149,
+          "end_line": 153
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 96,
+          "end_line": 107
+        }
+      ],
+      "detail": "本地提示建议使用 read 或 grep。图中以 read 为例，展示另一次工具调用。"
+    },
+    {
+      "id": "slice",
+      "stage": 4,
+      "type": "backend",
+      "label": "带行号的文本",
+      "sublabel": "含展示元数据",
+      "sources": [
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 130,
+          "end_line": 156
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 171,
+          "end_line": 181
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "candidate-to-check",
+      "from": "candidate",
+      "to": "check",
+      "label": "候选展示内容",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 134,
+          "end_line": 142
+        }
+      ],
+      "detail": "只对已接受且未接管程序值的决策检查内联预算。"
+    },
+    {
+      "id": "budget-to-check",
+      "from": "budget",
+      "to": "check",
+      "label": "启用时的上限",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 49,
+          "end_line": 55
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 95,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "images-to-check",
+      "from": "images",
+      "to": "check",
+      "label": "有图片时计价",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 58,
+          "end_line": 75
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 97,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "check-to-save",
+      "from": "check",
+      "to": "save",
+      "label": "超限且可保存",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 79,
+          "end_line": 88
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 99,
+          "end_line": 107
+        },
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 142,
+          "end_line": 148
+        }
+      ],
+      "detail": "提交会话标识、工具名、调用编号及完整格式化文本。"
+    },
+    {
+      "id": "save-to-file",
+      "from": "save",
+      "to": "file",
+      "label": "独占写入全文",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 142,
+          "end_line": 148
+        },
+        {
+          "path": "packages/spill/spill-local/src/store.ts",
+          "line": 109,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "save-to-preview",
+      "from": "save",
+      "to": "preview",
+      "label": "成功返回路径",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 149,
+          "end_line": 153
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 104,
+          "end_line": 115
+        },
+        {
+          "path": "packages/spill/spill-policy/src/notice.ts",
+          "line": 21,
+          "end_line": 24
+        }
+      ],
+      "detail": "本地实现还返回准确字节数和取回指引。"
+    },
+    {
+      "id": "check-to-preview",
+      "from": "check",
+      "to": "preview",
+      "label": "原内容与预算",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 97,
+          "end_line": 99
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 108,
+          "end_line": 119
+        }
+      ],
+      "detail": "生成预览需要原始内容、估算函数和预算，以及成功保存后的定位信息。"
+    },
+    {
+      "id": "check-to-bypass",
+      "from": "check",
+      "to": "bypass",
+      "label": "跳过或估价失败",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 95,
+          "end_line": 104
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 128,
+          "end_line": 142
+        }
+      ],
+      "detail": "预算内、含不支持的内容块、read 调用均不截断。缺少归属会话、存储服务或可用图片计价时保留内容。"
+    },
+    {
+      "id": "save-to-bypass",
+      "from": "save",
+      "to": "bypass",
+      "label": "保存失败",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 102,
+          "end_line": 107
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 128,
+          "end_line": 130
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 141,
+          "end_line": 142
+        }
+      ],
+      "detail": "写入失败时记录警告并保留内容。"
+    },
+    {
+      "id": "preview-to-bypass",
+      "from": "preview",
+      "to": "bypass",
+      "label": "提示超限",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 112,
+          "end_line": 115
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 128,
+          "end_line": 130
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 141,
+          "end_line": 142
+        }
+      ],
+      "detail": "检查提示长度时文件可能已经写入。"
+    },
+    {
+      "id": "preview-to-out",
+      "from": "preview",
+      "to": "out",
+      "label": "提示及可选预览",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 115,
+          "end_line": 127
+        },
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 141,
+          "end_line": 150
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 636,
+          "end_line": 640
+        }
+      ]
+    },
+    {
+      "id": "bypass-to-out",
+      "from": "bypass",
+      "to": "out",
+      "label": "原决策",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-policy/src/index.ts",
+          "line": 134,
+          "end_line": 142
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 622,
+          "end_line": 640
+        }
+      ]
+    },
+    {
+      "id": "request-to-read",
+      "from": "request",
+      "to": "read",
+      "label": "获准后传参",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 328,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 386,
+          "end_line": 390
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 161,
+          "end_line": 168
+        }
+      ]
+    },
+    {
+      "id": "file-to-read",
+      "from": "file",
+      "to": "read",
+      "label": "仍可访问的文本",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/spill/spill-local/src/index.ts",
+          "line": 149,
+          "end_line": 153
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 71,
+          "end_line": 85
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 161,
+          "end_line": 169
+        }
+      ]
+    },
+    {
+      "id": "read-to-slice",
+      "from": "read",
+      "to": "slice",
+      "label": "限定行范围",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 130,
+          "end_line": 156
+        },
+        {
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "line": 165,
+          "end_line": 181
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "文件与预览",
+      "items": [
+        "保存的是格式化全文。图片位置写入附件路径，原图仍从附件读取。",
+        "提示包含省略量、文件路径和取回方法。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "预算允许回退",
+      "items": [
+        "未设置预算时策略不生效。计价或保存失败、提示本身超限时保留原内容并记录警告。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "按需回读",
+      "items": [
+        "成功保存不会自动触发回读。后续使用 read 时仍走工具审批与守卫，读取结果跳过本溢出策略。"
+      ]
+    }
+  ]
+}

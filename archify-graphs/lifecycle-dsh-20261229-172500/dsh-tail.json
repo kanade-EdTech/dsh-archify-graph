@@ -1,0 +1,464 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "未闭合轮次 · 恢复、冷读与分叉",
+    "locale": "zh-CN",
+    "output": ".archify/lifecycle-dsh-20261229-172500/dsh-tail.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "recover",
+        "label": "中断恢复",
+        "focus": [
+          "prefix",
+          "scan",
+          "calls",
+          "step_end",
+          "turn_end",
+          "interrupted"
+        ],
+        "note": "有写权限的恢复路径会存入补记事件，只读路径保留为内存视图。"
+      },
+      {
+        "id": "fork",
+        "label": "分叉前缀",
+        "focus": [
+          "prefix",
+          "scan",
+          "balanced",
+          "step_end",
+          "turn_end",
+          "forked"
+        ],
+        "note": "边界包括指定事件。已闭合的轮次无需补记。"
+      }
+    ],
+    "parentHref": "dsh-lifecycle.html"
+  },
+  "groups": [
+    {
+      "id": "prefix",
+      "label": "日志来源"
+    },
+    {
+      "id": "closing",
+      "label": "生成闭合事件"
+    },
+    {
+      "id": "result",
+      "label": "处理结果"
+    }
+  ],
+  "mainPath": [
+    "prefix",
+    "scan",
+    "calls",
+    "step_end",
+    "turn_end",
+    "interrupted"
+  ],
+  "states": [
+    {
+      "id": "prefix",
+      "type": "start",
+      "group": "prefix",
+      "label": "选取日志",
+      "sublabel": "日志或前缀",
+      "step": "01",
+      "icon": "queue",
+      "detail": "可写恢复与只读查询读取存储日志。分叉取截至指定序号的前缀，包含该序号，随后追加 inherited 为真的 session/end-seed。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 84
+        },
+        {
+          "path": "packages/session-query/session-query/src/cold-read.ts",
+          "line": 38,
+          "end_line": 60
+        },
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        }
+      ]
+    },
+    {
+      "id": "scan",
+      "type": "decision",
+      "group": "closing",
+      "label": "检查末轮",
+      "sublabel": "检查起止事件",
+      "step": "02",
+      "icon": "eye",
+      "detail": "按顺序跟踪 turn/start、step/start 和各自的结束事件。只有存在未闭合轮次时才生成补记事件，历史上已闭合的步骤无需再次补齐。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 53,
+          "end_line": 88
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 116,
+          "end_line": 145
+        }
+      ]
+    },
+    {
+      "id": "calls",
+      "type": "active",
+      "group": "closing",
+      "label": "补齐工具结果",
+      "sublabel": "tool/result",
+      "step": "03",
+      "icon": "tool",
+      "detail": "按助手消息中的调用顺序补齐缺失结果。见过 tool/call 的标记 TOOL_OUTCOME_UNKNOWN，并引用调用序号，未见的标记 TOOL_NOT_STARTED。两类都是合成的错误结果，不执行工具。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 116,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 197
+        }
+      ]
+    },
+    {
+      "id": "step_end",
+      "type": "active",
+      "group": "closing",
+      "label": "补记步末",
+      "sublabel": "step/end",
+      "step": "04",
+      "icon": "sync",
+      "detail": "仅当步骤仍开放时补记。先放入缺失结果，再放入 step/end。事件序号接续原日志，时间沿用末事件。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 80,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "turn_end",
+      "type": "decision",
+      "group": "closing",
+      "label": "补记轮末",
+      "sublabel": "turn/end",
+      "step": "05",
+      "icon": "filter",
+      "detail": "最后补记 turn/end，使用调用方传入的原因。可写恢复和只读查询使用 interrupted，构造分叉种子时使用 forked。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 88,
+          "end_line": 97
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 209,
+          "end_line": 211
+        },
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        }
+      ]
+    },
+    {
+      "id": "interrupted",
+      "type": "neutral",
+      "group": "result",
+      "label": "中断补记",
+      "sublabel": "interrupted",
+      "step": "06",
+      "icon": "stop",
+      "detail": "可写恢复会先验证组合日志，再追加补记事件。只读打开或冷读查询只在内存中合成，已存事件条数仍按原日志计算。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 84
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 108,
+          "end_line": 120
+        },
+        {
+          "path": "packages/session-query/session-query/src/cold-read.ts",
+          "line": 52,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "balanced",
+      "type": "success",
+      "group": "result",
+      "label": "无需补记",
+      "sublabel": "无开放轮次",
+      "icon": "success",
+      "detail": "空日志或末轮已闭合时，openTurnClosers 返回空列表。分叉仍会记录继承边界。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 80,
+          "end_line": 83
+        },
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        }
+      ]
+    },
+    {
+      "id": "forked",
+      "type": "neutral",
+      "group": "result",
+      "label": "子会话补记",
+      "sublabel": "forked",
+      "icon": "stop",
+      "detail": "只给子会话的分叉种子补记，不改变源会话。继承边界保留队列，清除从父轮继承的未开步认领。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 108,
+          "end_line": 118
+        },
+        {
+          "path": "packages/core/session/src/types.ts",
+          "line": 224,
+          "end_line": 230
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "read",
+      "from": "prefix",
+      "to": "scan",
+      "label": "扫描",
+      "variant": "emphasis",
+      "detail": "按来源指定补记原因，检查日志或分叉前缀。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 53,
+          "end_line": 78
+        },
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 209,
+          "end_line": 211
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "from": "scan",
+      "to": "calls",
+      "label": "缺项",
+      "variant": "emphasis",
+      "detail": "开放步骤内，助手发出的工具请求尚无匹配的追加结果。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 116,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 167
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 80,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "padded",
+      "from": "calls",
+      "to": "step_end",
+      "label": "补齐",
+      "variant": "emphasis",
+      "detail": "先补结果再关步。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 88,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "from": "step_end",
+      "to": "turn_end",
+      "label": "关步",
+      "variant": "emphasis",
+      "detail": "步骤结束事件排在轮次结束之前。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 92,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "from": "turn_end",
+      "to": "interrupted",
+      "label": "非分叉",
+      "variant": "emphasis",
+      "detail": "恢复 Agent 时调用 restoreInterrupted，未开步的认领去重后回到下一轮队首。冷读只合成日志。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 209,
+          "end_line": 211
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 158,
+          "end_line": 180
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 368,
+          "end_line": 379
+        }
+      ]
+    },
+    {
+      "id": "skip",
+      "from": "scan",
+      "to": "balanced",
+      "label": "空日志或轮已闭合",
+      "variant": "dashed",
+      "detail": "不新增工具结果或步骤、轮次结束事件。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 80,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "no_calls",
+      "from": "scan",
+      "to": "step_end",
+      "label": "步未闭合且无缺失结果",
+      "variant": "dashed",
+      "detail": "没有待补工具结果，直接关步。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 80,
+          "end_line": 95
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 166
+        }
+      ]
+    },
+    {
+      "id": "no_step",
+      "from": "scan",
+      "to": "turn_end",
+      "label": "轮未闭合且无开放步骤",
+      "variant": "dashed",
+      "detail": "包括首步尚未开始或最后一步已结束的情况。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 53,
+          "end_line": 96
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 116,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "child",
+      "from": "turn_end",
+      "to": "forked",
+      "label": "分叉前缀",
+      "detail": "插入继承标记后只补子会话。",
+      "citations": [
+        {
+          "path": "packages/core/session/src/fork.ts",
+          "line": 21,
+          "end_line": 30
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 88,
+          "end_line": 97
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "哪些记录会补写",
+      "items": [
+        "只处理未闭合的末轮。依次补齐缺失的工具结果、仍开放的步骤和轮次，已有记录不重复生成。",
+        "已记录调用但缺结果时，执行结果未知。没有调用记录时，按未启动处理。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "恢复写入，冷读合成",
+      "items": [
+        "写模式校验日志后追加补记事件。只读打开和冷读查询仅合成视图，不改存储。",
+        "恢复 Agent 时，尚未开步的中断认领会去重后放回 next-turn 队首。已开步的输入不会重排。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "分叉只改子会话",
+      "items": [
+        "子会话先继承截至分叉点的事件，再记录 session/end-seed。仅在该前缀留下开放轮次时才使用 forked。",
+        "父会话队列可继承，未开步的认领在继承边界清除。在线取消另记 aborted。"
+      ]
+    }
+  ]
+}

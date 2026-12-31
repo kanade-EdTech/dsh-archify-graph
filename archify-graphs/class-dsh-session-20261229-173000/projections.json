@@ -1,0 +1,538 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "会话投影的注册、推进与发布",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-session-20261229-173000/dsh-class-projections.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "注册与读取",
+        "focus": [
+          "session_projection_registry",
+          "projection_definition",
+          "projection_handle",
+          "session_state_handle",
+          "session_data_service",
+          "session_state_registry"
+        ],
+        "note": "投影句柄委托底层状态句柄读取，不要求调用方自行回放日志。"
+      },
+      {
+        "id": "focus_2",
+        "label": "推进与发布",
+        "focus": [
+          "session_iface",
+          "session_data_service",
+          "session_state_registry",
+          "session_projection_registry",
+          "readonly_session_data"
+        ],
+        "note": "状态先按事件推进，视图在批次末比较，跳过失败的键。"
+      }
+    ],
+    "parentHref": "dsh-class-session.html"
+  },
+  "types": [
+    {
+      "id": "session_projection_registry",
+      "label": "SessionProjectionRegistry",
+      "kind": "class",
+      "sublabel": "ctx.sessionProjections · 发布视图",
+      "methods": [
+        {
+          "name": "register<K extends keyof SessionProjectionMap, S>",
+          "visibility": "public",
+          "parameters": "definition: Omit<ProjectionDefinition<K, S>, 'wire'> & { wire: NonNullable<ProjectionDefinition<K, S>['wire']> }",
+          "returns": "Promise<ProjectionHandle<S>>"
+        },
+        {
+          "name": "register<K extends string, S>",
+          "visibility": "public",
+          "parameters": "definition: ProjectionDefinition<K, S> & { key: Exclude<K, keyof SessionProjectionMap> }",
+          "returns": "Promise<ProjectionHandle<S>>"
+        },
+        {
+          "name": "getProjections",
+          "visibility": "public",
+          "parameters": "subject: Session | ReadonlySessionData, keys?: ProjectionKeySelection",
+          "returns": "ProjectionSnapshot"
+        },
+        {
+          "name": "onChanged",
+          "visibility": "public",
+          "parameters": "listener: ProjectionChangeListener",
+          "returns": "() => void"
+        },
+        {
+          "name": "summaryKeys",
+          "visibility": "public",
+          "returns": "ReadonlySet<Extract<keyof SessionProjectionMap, string>>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 294,
+          "end_line": 351
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 495,
+          "end_line": 540
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 594,
+          "end_line": 594
+        }
+      ]
+    },
+    {
+      "id": "projection_definition",
+      "label": "ProjectionDefinition",
+      "kind": "interface",
+      "sublabel": "状态折叠与可选的对外视图",
+      "attributes": [
+        {
+          "name": "key",
+          "visibility": "public",
+          "type": "K"
+        },
+        {
+          "name": "stateVersion",
+          "visibility": "public",
+          "type": "number"
+        },
+        {
+          "name": "stateSchema",
+          "visibility": "public",
+          "type": "ZodType<S>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "init",
+          "visibility": "public",
+          "parameters": "header: SessionHeader, inheritedEventCount: SessionLogOffset",
+          "returns": "NoInfer<S>",
+          "abstract": true
+        },
+        {
+          "name": "apply",
+          "visibility": "public",
+          "parameters": "state: NoInfer<S>, event: SessionEvent",
+          "returns": "NoInfer<S>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 75,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "projection_handle",
+      "label": "ProjectionHandle",
+      "kind": "interface",
+      "sublabel": "每次注册返回的读取句柄",
+      "methods": [
+        {
+          "name": "stateOf",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "S",
+          "abstract": true
+        },
+        {
+          "name": "readerFor",
+          "visibility": "public",
+          "parameters": "session: Session",
+          "returns": "() => S",
+          "abstract": true
+        },
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 40,
+          "end_line": 64
+        }
+      ]
+    },
+    {
+      "id": "session_state_handle",
+      "label": "SessionStateHandle",
+      "kind": "interface",
+      "sublabel": "数据层的状态读取句柄",
+      "methods": [
+        {
+          "name": "stateOf",
+          "visibility": "public",
+          "parameters": "subject: Session | ReadonlySessionData",
+          "returns": "S",
+          "abstract": true
+        },
+        {
+          "name": "readerFor",
+          "visibility": "public",
+          "parameters": "subject: Session | ReadonlySessionData",
+          "returns": "() => S",
+          "abstract": true
+        },
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 116,
+          "end_line": 134
+        }
+      ]
+    },
+    {
+      "id": "session_data_service",
+      "label": "SessionDataService",
+      "kind": "abstract",
+      "sublabel": "ctx.sessionData · 创建与打开",
+      "attributes": [
+        {
+          "name": "states",
+          "visibility": "protected"
+        }
+      ],
+      "methods": [
+        {
+          "name": "register<K extends string, S>",
+          "visibility": "public",
+          "parameters": "registration: SessionStateRegistration<K, S>",
+          "returns": "SessionStateRegistrationResult<S>"
+        },
+        {
+          "name": "getState",
+          "visibility": "public",
+          "parameters": "data: ReadonlySessionData, key: string",
+          "returns": "SessionStateEntry<unknown> | undefined"
+        },
+        {
+          "name": "getStates",
+          "visibility": "public",
+          "parameters": "data: ReadonlySessionData, keys?: SessionStateKeySelection",
+          "returns": "SessionStateSnapshot"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 399,
+          "end_line": 426
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 496,
+          "end_line": 506
+        }
+      ]
+    },
+    {
+      "id": "session_state_registry",
+      "label": "SessionStateRegistry",
+      "kind": "class",
+      "sublabel": "按会话与键推进状态",
+      "detail": "每个会话按键记录最后成功处理的位置。折叠异常时该单元记录失败，其他键继续。",
+      "methods": [
+        {
+          "name": "advance",
+          "visibility": "public",
+          "parameters": "view: ReadonlySessionData, event: SessionEvent",
+          "returns": "SessionStateFailure[]"
+        },
+        {
+          "name": "getState",
+          "visibility": "public",
+          "parameters": "view: ReadonlySessionData, key: string",
+          "returns": "SessionStateEntry<unknown> | undefined"
+        },
+        {
+          "name": "handleFor<S>",
+          "visibility": "public",
+          "parameters": "entry: StateEntry, dispose: () => Promise<void>",
+          "returns": "SessionStateHandle<S>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/state.ts",
+          "line": 141,
+          "end_line": 218
+        },
+        {
+          "path": "packages/core/session-data/src/state.ts",
+          "line": 218,
+          "end_line": 266
+        }
+      ]
+    },
+    {
+      "id": "session_iface",
+      "label": "Session",
+      "kind": "interface",
+      "sublabel": "dsh-session · 事件日志接口",
+      "attributes": [
+        {
+          "name": "seq",
+          "visibility": "public",
+          "type": "SessionLogOffset"
+        }
+      ],
+      "methods": [
+        {
+          "name": "readonlyView",
+          "visibility": "public",
+          "returns": "ReadonlySessionData",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/augment-session.ts",
+          "line": 17,
+          "end_line": 17
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 31,
+          "end_line": 31
+        },
+        {
+          "path": "packages/core/session/src/session.ts",
+          "line": 117,
+          "end_line": 117
+        }
+      ]
+    },
+    {
+      "id": "readonly_session_data",
+      "label": "ReadonlySessionData",
+      "kind": "interface",
+      "sublabel": "只读数据与分叉",
+      "methods": [
+        {
+          "name": "getState",
+          "visibility": "public",
+          "parameters": "key: string",
+          "returns": "SessionStateEntry<unknown> | undefined",
+          "abstract": true
+        },
+        {
+          "name": "getStates",
+          "visibility": "public",
+          "parameters": "keys?: SessionStateKeySelection",
+          "returns": "SessionStateSnapshot",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 162,
+          "end_line": 213
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "session_projection_registry__projection_definition",
+      "from": "session_projection_registry",
+      "to": "projection_definition",
+      "kind": "dependency",
+      "label": "接收投影定义",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 337,
+          "end_line": 364
+        }
+      ]
+    },
+    {
+      "id": "session_projection_registry__session_data_service",
+      "from": "session_projection_registry",
+      "to": "session_data_service",
+      "kind": "dependency",
+      "label": "注册底层状态",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 417,
+          "end_line": 433
+        }
+      ]
+    },
+    {
+      "id": "session_projection_registry__projection_handle",
+      "from": "session_projection_registry",
+      "to": "projection_handle",
+      "kind": "dependency",
+      "label": "等待就绪后交付",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 449,
+          "end_line": 460
+        }
+      ]
+    },
+    {
+      "id": "projection_handle__session_state_handle",
+      "from": "projection_handle",
+      "to": "session_state_handle",
+      "kind": "dependency",
+      "label": "委托读取状态",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 449,
+          "end_line": 460
+        }
+      ]
+    },
+    {
+      "id": "session_data_service__session_state_registry",
+      "from": "session_data_service",
+      "to": "session_state_registry",
+      "kind": "composition",
+      "label": "保留定义并推进状态",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 399,
+          "end_line": 411
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 443,
+          "end_line": 449
+        }
+      ]
+    },
+    {
+      "id": "session_state_registry__session_state_handle",
+      "from": "session_state_registry",
+      "to": "session_state_handle",
+      "kind": "dependency",
+      "label": "构造状态句柄",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/state.ts",
+          "line": 194,
+          "end_line": 211
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 483,
+          "end_line": 487
+        }
+      ]
+    },
+    {
+      "id": "session_projection_registry__session_iface",
+      "from": "session_projection_registry",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "在批次末检查视图",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 320,
+          "end_line": 326
+        },
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 653,
+          "end_line": 665
+        }
+      ]
+    },
+    {
+      "id": "session_data_service__session_iface",
+      "from": "session_data_service",
+      "to": "session_iface",
+      "kind": "dependency",
+      "label": "优先处理事件",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 407,
+          "end_line": 411
+        }
+      ]
+    },
+    {
+      "id": "session_iface__readonly_session_data",
+      "from": "session_iface",
+      "to": "readonly_session_data",
+      "kind": "dependency",
+      "label": "提供只读视图",
+      "citations": [
+        {
+          "path": "packages/core/session-data/src/augment-session.ts",
+          "line": 11,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "session_projection_registry__readonly_session_data",
+      "from": "session_projection_registry",
+      "to": "readonly_session_data",
+      "kind": "dependency",
+      "label": "读取各键状态",
+      "citations": [
+        {
+          "path": "packages/session/session-projection/src/index.ts",
+          "line": 653,
+          "end_line": 666
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "对外发布条件",
+      "items": [
+        "存在观察者时，带 wire 的单元在状态变化后生成视图。新旧视图经 Object.is 比较，发生变化才校验并收集。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "失败范围",
+      "items": [
+        "一个键的折叠抛错会保留该会话该键的失败状态，不阻止其他键推进。"
+      ]
+    }
+  ]
+}

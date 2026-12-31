@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Session 打开、恢复与派生",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/recovery.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "访问请求"
+    },
+    {
+      "label": "存储来源"
+    },
+    {
+      "label": "打开与迁移"
+    },
+    {
+      "label": "恢复结果"
+    },
+    {
+      "label": "派生会话"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "stage": 0,
+      "type": "backend",
+      "label": "打开会话",
+      "sublabel": "标识与读写模式",
+      "detail": "按当前加载的持久化服务访问。Agent 恢复使用写模式。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 53,
+          "end_line": 67
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 431,
+          "end_line": 435
+        }
+      ]
+    },
+    {
+      "id": "jsonl",
+      "stage": 1,
+      "type": "database",
+      "label": "JSONL 文件",
+      "sublabel": "按版本号取最高代",
+      "detail": "按文件名选择最高代。编码不符即失败，选中版本不可读时不退回旧代。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 262,
+          "end_line": 274
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 1815,
+          "end_line": 1834
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 811,
+          "end_line": 825
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "stage": 1,
+      "type": "security",
+      "label": "SQLite 路由",
+      "sublabel": "标记与数据库记录",
+      "detail": "存在路由标记却找不到对应行时直接失败。没有标记时查询数据库，缺少记录才尝试旧日志导入。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 136,
+          "end_line": 153
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 205,
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "stage": 2,
+      "type": "backend",
+      "label": "JSONL 句柄",
+      "sublabel": "读快照或独占写",
+      "detail": "历史格式先还原为当前逻辑事件。读模式仅在内存中迁移。写模式先加锁，验证并发布新一代，再返回句柄。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 570,
+          "end_line": 592
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 616
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 944,
+          "end_line": 976
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "stage": 2,
+      "type": "database",
+      "label": "SQLite 分段库",
+      "sublabel": "按需恢复冷数据",
+      "detail": "旧 JSONL 在取得租约后导入，即使本次只读也可能创建数据库记录。已在库中的会话按需恢复冷存储数据。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 979,
+          "end_line": 994
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "line": 65,
+          "end_line": 80
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1039,
+          "end_line": 1054
+        }
+      ]
+    },
+    {
+      "id": "fail",
+      "stage": 2,
+      "type": "security",
+      "label": "拒绝打开",
+      "sublabel": "返回错误",
+      "detail": "JSONL 超出可读版本，或 SQLite 的路由标记指向缺失的数据时，调用者得到失败。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 843,
+          "end_line": 856
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 144,
+          "end_line": 152
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "stage": 3,
+      "type": "backend",
+      "label": "只读快照",
+      "sublabel": "补全仅在内存",
+      "detail": "关闭句柄后补齐中断回合，校验日志。持久事件数排除模拟的收尾事件。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "stage": 3,
+      "type": "backend",
+      "label": "恢复写入",
+      "sublabel": "先追加收尾事件",
+      "detail": "仅当最后的回合未正常结束时才需要补齐。校验或写入失败则关闭句柄并抛错。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 91
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 431,
+          "end_line": 435
+        }
+      ]
+    },
+    {
+      "id": "fork",
+      "stage": 4,
+      "type": "security",
+      "label": "派生位置校验",
+      "sublabel": "包含所选事件",
+      "detail": "位置必须存在且序号连续。只读快照不得在内存补齐的事件处派生。父日志继承到指定序号，另附子会话续接事件。",
+      "sources": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 84,
+          "end_line": 87
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 328,
+          "end_line": 362
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 33,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "child",
+      "stage": 4,
+      "type": "backend",
+      "label": "创建子会话",
+      "sublabel": "继承前缀与续接",
+      "detail": "JSONL 复制父事件前缀。SQLite 新建分段并引用父前缀。两种后端均先等待父写入完成。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 515,
+          "end_line": 528
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 542,
+          "end_line": 549
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 923,
+          "end_line": 956
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "open-to-jsonl",
+      "from": "open",
+      "to": "jsonl",
+      "label": "文件后端",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 63,
+          "end_line": 66
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 559,
+          "end_line": 573
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 811,
+          "end_line": 814
+        }
+      ]
+    },
+    {
+      "id": "open-to-routing",
+      "from": "open",
+      "to": "routing",
+      "label": "数据库后端",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 63,
+          "end_line": 66
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 205,
+          "end_line": 209
+        }
+      ]
+    },
+    {
+      "id": "jsonl-to-file",
+      "from": "jsonl",
+      "to": "file",
+      "label": "支持的版本",
+      "variant": "emphasis",
+      "detail": "旧版在写打开时校验新文件并独占发布，原代保留。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 813,
+          "end_line": 841
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 858,
+          "end_line": 872
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 611
+        }
+      ]
+    },
+    {
+      "id": "jsonl-to-fail",
+      "from": "jsonl",
+      "to": "fail",
+      "label": "版本过高",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 843,
+          "end_line": 856
+        }
+      ]
+    },
+    {
+      "id": "routing-to-fail",
+      "from": "routing",
+      "to": "fail",
+      "label": "标记存在但缺行",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 144,
+          "end_line": 152
+        }
+      ]
+    },
+    {
+      "id": "routing-to-sql",
+      "from": "routing",
+      "to": "sql",
+      "label": "命中或导入",
+      "variant": "emphasis",
+      "detail": "已有库记录则直接打开。没有记录且没有标记时，取得租约后再次确认再导入。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "line": 205,
+          "end_line": 209
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "line": 53,
+          "end_line": 73
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 979,
+          "end_line": 993
+        }
+      ]
+    },
+    {
+      "id": "jsonl-to-sql",
+      "from": "jsonl",
+      "to": "sql",
+      "label": "旧日志导入",
+      "variant": "default",
+      "detail": "SQLite 后端从旧 JSONL 读取逻辑快照，并在事务中写入分段库。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "line": 65,
+          "end_line": 73
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 448,
+          "end_line": 458
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1039,
+          "end_line": 1054
+        }
+      ]
+    },
+    {
+      "id": "file-to-read",
+      "from": "file",
+      "to": "read",
+      "label": "只读事件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 578,
+          "end_line": 592
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 115
+        }
+      ]
+    },
+    {
+      "id": "file-to-write",
+      "from": "file",
+      "to": "write",
+      "label": "可写历史",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 596,
+          "end_line": 616
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/generation.ts",
+          "line": 895,
+          "end_line": 910
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "sql-to-read",
+      "from": "sql",
+      "to": "read",
+      "label": "只读事件",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 972,
+          "end_line": 985
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 95,
+          "end_line": 115
+        }
+      ]
+    },
+    {
+      "id": "sql-to-write",
+      "from": "sql",
+      "to": "write",
+      "label": "可写历史",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 1002,
+          "end_line": 1012
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 69,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "read-to-fork",
+      "from": "read",
+      "to": "fork",
+      "label": "可选派生",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 84,
+          "end_line": 87
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 337,
+          "end_line": 350
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 119,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "write-to-fork",
+      "from": "write",
+      "to": "fork",
+      "label": "可选派生",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 79,
+          "end_line": 84
+        },
+        {
+          "path": "packages/session/session-data-persisted/src/data.ts",
+          "line": 84,
+          "end_line": 87
+        },
+        {
+          "path": "packages/core/session-data/src/data.ts",
+          "line": 328,
+          "end_line": 350
+        }
+      ]
+    },
+    {
+      "id": "fork-to-child",
+      "from": "fork",
+      "to": "child",
+      "label": "通过后继承",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/session/session-data-persisted/src/index.ts",
+          "line": 33,
+          "end_line": 48
+        },
+        {
+          "path": "packages/session/session-persistence-jsonl/src/index.ts",
+          "line": 542,
+          "end_line": 549
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "line": 923,
+          "end_line": 955
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "先区分两种迁移",
+      "items": [
+        "JSONL 后端读旧代时只在内存转换，写打开才发布新代。SQLite 后端首次读旧 JSONL 也可能导入数据库。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "中断回合如何恢复",
+      "items": [
+        "只读快照与写恢复都能补齐中断回合。只有写恢复会把补齐事件追加到原会话。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "派生使用日志位置",
+      "items": [
+        "选中序号为 n 时继承前 n + 1 条事件。JSONL 复制前缀，SQLite 共享分段。父日志尚未写到指定位置时拒绝创建。"
+      ]
+    }
+  ]
+}

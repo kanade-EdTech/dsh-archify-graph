@@ -1,0 +1,596 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "本地与 SSH 的子进程、终端和隔离",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-capabilities-20261229-173000/dsh-class-providers.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "普通进程与终端",
+        "focus": [
+          "subprocess_runtime",
+          "local_subprocess_runtime",
+          "ssh_subprocess_runtime",
+          "subprocess_handle",
+          "subprocess_terminal_handle",
+          "remote_process"
+        ],
+        "note": "普通进程立即返回句柄，终端异步返回，二者都用 done 表示退出。"
+      },
+      {
+        "id": "focus_2",
+        "label": "SSH 协作",
+        "focus": [
+          "ssh_connection",
+          "ssh_subprocess_runtime",
+          "remote_process",
+          "sandbox_provider",
+          "local_sandbox_provider",
+          "ssh_sandbox_provider"
+        ],
+        "note": "连接负责请求和数据流。远端隔离提供者独立向同一连接请求受限参数。"
+      }
+    ],
+    "parentHref": "dsh-class-capabilities.html"
+  },
+  "types": [
+    {
+      "id": "subprocess_runtime",
+      "label": "SubprocessRuntime",
+      "kind": "abstract",
+      "sublabel": "ctx.subprocess · 进程与终端",
+      "methods": [
+        {
+          "name": "resolveExecutable",
+          "visibility": "public",
+          "parameters": "command: string, env?: Readonly<Record<string, string>>, signal?: AbortSignal",
+          "returns": "Promise<string>",
+          "abstract": true
+        },
+        {
+          "name": "terminalEnvironment",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SubprocessTerminalEnvironment>",
+          "abstract": true
+        },
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle",
+          "abstract": true
+        },
+        {
+          "name": "spawnTerminal",
+          "visibility": "public",
+          "parameters": "spec: SubprocessTerminalSpawnSpec",
+          "returns": "Promise<SubprocessTerminalHandle>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "line": 124,
+          "end_line": 169
+        }
+      ]
+    },
+    {
+      "id": "subprocess_handle",
+      "label": "SubprocessHandle",
+      "kind": "interface",
+      "sublabel": "标准流和进程退出状态",
+      "attributes": [
+        {
+          "name": "stdin",
+          "visibility": "public",
+          "type": "Writable | undefined"
+        },
+        {
+          "name": "stdout",
+          "visibility": "public",
+          "type": "Readable | undefined"
+        },
+        {
+          "name": "stderr",
+          "visibility": "public",
+          "type": "Readable | undefined"
+        },
+        {
+          "name": "done",
+          "visibility": "public",
+          "type": "Promise<SubprocessOutcome>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "terminate",
+          "visibility": "public",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "waitForExit",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<boolean>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "line": 169,
+          "end_line": 195
+        }
+      ]
+    },
+    {
+      "id": "subprocess_terminal_handle",
+      "label": "SubprocessTerminalHandle",
+      "kind": "interface",
+      "sublabel": "交互终端与窗口控制",
+      "attributes": [
+        {
+          "name": "pid",
+          "visibility": "public",
+          "type": "number"
+        },
+        {
+          "name": "output",
+          "visibility": "public",
+          "type": "Readable"
+        },
+        {
+          "name": "done",
+          "visibility": "public",
+          "type": "Promise<SubprocessOutcome>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "write",
+          "visibility": "public",
+          "parameters": "data: string",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "resize",
+          "visibility": "public",
+          "parameters": "cols: number, rows: number",
+          "returns": "Promise<void>",
+          "abstract": true
+        },
+        {
+          "name": "terminate",
+          "visibility": "public",
+          "returns": "Promise<void>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "line": 257,
+          "end_line": 296
+        }
+      ]
+    },
+    {
+      "id": "local_subprocess_runtime",
+      "label": "LocalSubprocessRuntime",
+      "kind": "class",
+      "sublabel": "本地子进程与伪终端",
+      "methods": [
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle"
+        },
+        {
+          "name": "spawnTerminal",
+          "visibility": "public",
+          "parameters": "spec: SubprocessTerminalSpawnSpec",
+          "returns": "Promise<SubprocessTerminalHandle>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 77,
+          "end_line": 77
+        },
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 210,
+          "end_line": 210
+        },
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 303,
+          "end_line": 303
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime",
+      "label": "SshSubprocessRuntime",
+      "kind": "class",
+      "sublabel": "远程进程与伪终端",
+      "methods": [
+        {
+          "name": "spawn",
+          "visibility": "public",
+          "parameters": "spec: SubprocessSpawnSpec",
+          "returns": "SubprocessHandle"
+        },
+        {
+          "name": "spawnTerminal",
+          "visibility": "public",
+          "parameters": "spec: SubprocessTerminalSpawnSpec",
+          "returns": "Promise<SubprocessTerminalHandle>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 229,
+          "end_line": 284
+        }
+      ]
+    },
+    {
+      "id": "remote_process",
+      "label": "RemoteProcess",
+      "kind": "class",
+      "sublabel": "远程进程流与退出管理",
+      "attributes": [
+        {
+          "name": "done",
+          "visibility": "public",
+          "type": "Promise<SubprocessOutcome>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "terminate",
+          "visibility": "public",
+          "returns": "void"
+        },
+        {
+          "name": "waitForExit",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<boolean>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 21,
+          "end_line": 27
+        },
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 157,
+          "end_line": 178
+        }
+      ]
+    },
+    {
+      "id": "ssh_connection",
+      "label": "SshConnection",
+      "kind": "class",
+      "sublabel": "ctx.ssh · RPC 与数据流",
+      "attributes": [
+        {
+          "name": "ready",
+          "visibility": "public",
+          "type": "Promise<Hello>"
+        }
+      ],
+      "methods": [
+        {
+          "name": "request<T>",
+          "visibility": "public",
+          "parameters": "method: string, params: unknown, result: z.ZodType<T>, signal?: AbortSignal, wait: boolean = false",
+          "returns": "Promise<T>"
+        },
+        {
+          "name": "connectStream",
+          "visibility": "public",
+          "parameters": "endpoint: SshStreamEndpoint, signal?: AbortSignal",
+          "returns": "Promise<Socket>"
+        },
+        {
+          "name": "dispose",
+          "visibility": "public",
+          "returns": "Promise<void>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/ssh/src/index.ts",
+          "line": 59,
+          "end_line": 136
+        },
+        {
+          "path": "packages/ssh/ssh/src/index.ts",
+          "line": 152,
+          "end_line": 204
+        }
+      ]
+    },
+    {
+      "id": "sandbox_provider",
+      "label": "SandboxProvider",
+      "kind": "abstract",
+      "sublabel": "ctx.sandbox · 进程隔离接口",
+      "methods": [
+        {
+          "name": "confine",
+          "visibility": "public",
+          "parameters": "argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal",
+          "returns": "Promise<ConfinedArgv>",
+          "abstract": true
+        },
+        {
+          "name": "describe",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SandboxBackendDescription | undefined>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox/src/index.ts",
+          "line": 225,
+          "end_line": 251
+        }
+      ]
+    },
+    {
+      "id": "local_sandbox_provider",
+      "label": "LocalSandboxProvider",
+      "kind": "class",
+      "sublabel": "本机隔离后端",
+      "methods": [
+        {
+          "name": "confine",
+          "visibility": "public",
+          "parameters": "argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal",
+          "returns": "Promise<ConfinedArgv>"
+        },
+        {
+          "name": "describe",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SandboxBackendDescription | undefined>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox-local/src/index.ts",
+          "line": 249,
+          "end_line": 322
+        },
+        {
+          "path": "packages/sandbox/sandbox-local/src/index.ts",
+          "line": 351,
+          "end_line": 351
+        }
+      ]
+    },
+    {
+      "id": "ssh_sandbox_provider",
+      "label": "SshSandboxProvider",
+      "kind": "class",
+      "sublabel": "远程隔离参数",
+      "methods": [
+        {
+          "name": "confine",
+          "visibility": "public",
+          "parameters": "argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal",
+          "returns": "Promise<ConfinedArgv>"
+        },
+        {
+          "name": "describe",
+          "visibility": "public",
+          "parameters": "signal?: AbortSignal",
+          "returns": "Promise<SandboxBackendDescription | undefined>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 11,
+          "end_line": 41
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "local_subprocess_runtime__subprocess_runtime",
+      "from": "local_subprocess_runtime",
+      "to": "subprocess_runtime",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "line": 77,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime__subprocess_runtime",
+      "from": "ssh_subprocess_runtime",
+      "to": "subprocess_runtime",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 229,
+          "end_line": 229
+        }
+      ]
+    },
+    {
+      "id": "local_sandbox_provider__sandbox_provider",
+      "from": "local_sandbox_provider",
+      "to": "sandbox_provider",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/sandbox/sandbox-local/src/index.ts",
+          "line": 249,
+          "end_line": 249
+        }
+      ]
+    },
+    {
+      "id": "ssh_sandbox_provider__sandbox_provider",
+      "from": "ssh_sandbox_provider",
+      "to": "sandbox_provider",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 11,
+          "end_line": 11
+        }
+      ]
+    },
+    {
+      "id": "remote_process__subprocess_handle",
+      "from": "remote_process",
+      "to": "subprocess_handle",
+      "kind": "realization",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 21,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "subprocess_runtime__subprocess_handle",
+      "from": "subprocess_runtime",
+      "to": "subprocess_handle",
+      "kind": "dependency",
+      "label": "spawn 同步返回",
+      "citations": [
+        {
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "line": 156,
+          "end_line": 161
+        }
+      ]
+    },
+    {
+      "id": "subprocess_runtime__subprocess_terminal_handle",
+      "from": "subprocess_runtime",
+      "to": "subprocess_terminal_handle",
+      "kind": "dependency",
+      "label": "异步创建伪终端",
+      "citations": [
+        {
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "line": 163,
+          "end_line": 170
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime__remote_process",
+      "from": "ssh_subprocess_runtime",
+      "to": "remote_process",
+      "kind": "dependency",
+      "label": "创建远端进程句柄",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 274,
+          "end_line": 281
+        }
+      ]
+    },
+    {
+      "id": "ssh_subprocess_runtime__ssh_connection",
+      "from": "ssh_subprocess_runtime",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "终端准备、接流与启动",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 294,
+          "end_line": 312
+        }
+      ]
+    },
+    {
+      "id": "remote_process__ssh_connection",
+      "from": "remote_process",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "连接进程数据流",
+      "citations": [
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 116,
+          "end_line": 125
+        },
+        {
+          "path": "packages/ssh/subprocess-ssh/src/index.ts",
+          "line": 147,
+          "end_line": 149
+        }
+      ]
+    },
+    {
+      "id": "ssh_sandbox_provider__ssh_connection",
+      "from": "ssh_sandbox_provider",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "请求隔离参数",
+      "citations": [
+        {
+          "path": "packages/ssh/sandbox-ssh/src/index.ts",
+          "line": 15,
+          "end_line": 26
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "程序解析",
+      "items": [
+        "resolveExecutable 成功时返回字符串。调用方还可以传入环境变量与取消信号。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两种句柄",
+      "items": [
+        "普通进程提供标准流和 waitForExit。终端提供输出流、输入、尺寸调整与前台状态查询。"
+      ]
+    }
+  ]
+}

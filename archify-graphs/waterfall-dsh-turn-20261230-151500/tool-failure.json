@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "diagram_type": "waterfall",
+  "meta": {
+    "title": "DeepSeek Harness · 工具调度失败后的结果补齐",
+    "locale": "zh-CN",
+    "output": ".archify/waterfall-dsh-turn-20261230-151500/tool-failure.html",
+    "parentHref": "index.html",
+    "evidence": "illustrative",
+    "unit": "ms",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "failed",
+        "label": "哪次调用没有结果",
+        "focus": [
+          "assistant",
+          "batch",
+          "first",
+          "second",
+          "fail",
+          "drain"
+        ],
+        "note": "三个工具按独占模式依次运行。第二个工具主体已返回，模拟 complete 抛错，第三个工具没有启动。"
+      },
+      {
+        "id": "repair",
+        "label": "如何判断结果未知",
+        "focus": [
+          "recover",
+          "unknown",
+          "pending",
+          "close"
+        ],
+        "note": "按助手提出调用的次序，保留已提交的结果，区分有调用记录和没有调用记录的两种缺失。"
+      },
+      {
+        "id": "stop",
+        "label": "错误如何结束回合",
+        "focus": [
+          "partial",
+          "close",
+          "report",
+          "end"
+        ],
+        "note": "保留已提交的附加上下文，先补结果并结束步骤，随后报告错误并写回合结束原因。"
+      }
+    ]
+  },
+  "spans": [
+    {
+      "id": "turn",
+      "name": "回合 · 工具调度异常",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 1800,
+      "status": "error",
+      "detail": "本例选取仓库测试中 complete 抛错的情形。模型提出三个调用，调度器在第二个调用后失败。驱动先补齐记录，再以 error 结束回合。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 689,
+          "end_line": 730
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 737,
+          "end_line": 759
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "parent": "turn",
+      "name": "turn/start 与首步准入",
+      "service": "AgentLoop",
+      "start": 0,
+      "duration": 150,
+      "detail": "先写 turn/start，再认领输入并运行 agent/pre-step。本例放行且消息非空。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 354
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 291,
+          "end_line": 316
+        }
+      ]
+    },
+    {
+      "id": "step",
+      "parent": "turn",
+      "name": "第 1 步 · 三个调用，两个结果待补",
+      "service": "AgentLoop",
+      "start": 150,
+      "duration": 1550,
+      "status": "error",
+      "detail": "step/start 后创建 ToolCallRecovery 并监听本会话提交的事件。它跟踪助手提出但尚未收到结果的调用。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 352,
+          "end_line": 381
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 105,
+          "end_line": 149
+        }
+      ]
+    },
+    {
+      "id": "assistant",
+      "parent": "step",
+      "name": "模型提出三个工具调用",
+      "service": "LlmRuntime",
+      "start": 150,
+      "duration": 700,
+      "detail": "本例主请求成功，assistant/message 已包含 c1、c2 和 c3。恢复器从这条消息开始跟踪三个调用，即使后续没有全部启动。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 597
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 124,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 690,
+          "end_line": 705
+        }
+      ]
+    },
+    {
+      "id": "batch",
+      "parent": "step",
+      "name": "独占批次 · 第二次提交失败",
+      "service": "Tools",
+      "start": 850,
+      "duration": 600,
+      "status": "error",
+      "detail": "三个调用按独占模式逐个执行。正常工具报错可转换成错误结果。本例模拟调度器内部异常，导致整个批次提前退出。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 69,
+          "end_line": 90
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 452
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 699,
+          "end_line": 729
+        }
+      ]
+    },
+    {
+      "id": "first",
+      "parent": "batch",
+      "name": "c1 · 调用与结果均已提交",
+      "service": "Tools",
+      "start": 850,
+      "duration": 250,
+      "detail": "工具 1 成功，提交 tool/result 并保留附加上下文。恢复器从待处理集合中移除 c1，后续不会覆盖其结果。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 131,
+          "end_line": 143
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 701,
+          "end_line": 711
+        }
+      ]
+    },
+    {
+      "id": "second",
+      "parent": "batch",
+      "name": "c2 · 已写 tool/call，主体返回",
+      "service": "Tools",
+      "start": 1100,
+      "duration": 220,
+      "detail": "调度器先写 tool/call 才进入准备和分派。本例工具 2 的主体已运行，最终结果尚未提交。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 245
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 724,
+          "end_line": 744
+        }
+      ]
+    },
+    {
+      "id": "fail",
+      "parent": "batch",
+      "name": "complete 抛错，c3 未启动",
+      "service": "Tools",
+      "start": 1320,
+      "duration": 50,
+      "status": "error",
+      "detail": "测试让 complete 在处理 c2 时抛错。该调用未走到 settlement.commit，批次也来不及启动 c3。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 724,
+          "end_line": 744
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "parent": "batch",
+      "name": "停止分派，等待在途操作结束",
+      "service": "Tools",
+      "start": 1370,
+      "duration": 80,
+      "detail": "调度器等待所有已分派任务结束后抛出首个错误。本例为独占执行，没有其他并发任务。批次将已提交的部分结果与错误一起返回给驱动。",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 201,
+          "end_line": 218
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 85,
+          "end_line": 90
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 277,
+          "end_line": 279
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "parent": "step",
+      "name": "保留已提交的附加上下文",
+      "service": "AgentLoop",
+      "start": 1450,
+      "duration": 50,
+      "detail": "驱动捕获 ToolBatchExecutionError，把 c1 已提交的附加上下文排入 next-step，再抛出原始错误。新的输入唤醒后，下一次请求能读到该上下文。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 602,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 705,
+          "end_line": 711
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 761,
+          "end_line": 778
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "parent": "step",
+      "name": "按助手调用顺序补出两个错误结果",
+      "service": "Session",
+      "start": 1500,
+      "duration": 140,
+      "emphasis": true,
+      "detail": "驱动按原顺序遍历未配对调用，将错误结果追加到会话。已有结果保持不变。若补写也失败，AggregateError 会同时保留两个错误。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 377
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 124,
+          "end_line": 148
+        },
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 151,
+          "end_line": 190
+        }
+      ]
+    },
+    {
+      "id": "unknown",
+      "parent": "recover",
+      "name": "c2 · TOOL_OUTCOME_UNKNOWN",
+      "service": "Session",
+      "start": 1500,
+      "duration": 70,
+      "detail": "有 tool/call 序号却没有已提交的结果。补写结果引用调用事件，标记结果未知，不能据此推断操作未发生。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 195
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 740,
+          "end_line": 754
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "parent": "recover",
+      "name": "c3 · TOOL_NOT_STARTED",
+      "service": "Session",
+      "start": 1570,
+      "duration": 70,
+      "detail": "只有助手提出的请求，没有 tool/call 记录。补写未启动错误，不捏造调用事件或引用序号。",
+      "sources": [
+        {
+          "path": "packages/core/session/src/repair.ts",
+          "line": 157,
+          "end_line": 195
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 740,
+          "end_line": 754
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "parent": "step",
+      "name": "移除监听，写 step/end",
+      "service": "Session",
+      "start": 1640,
+      "duration": 60,
+      "detail": "完成补写后释放恢复监听器，追加 step/end。异常继续向上传递，本回合不再请求模型。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 390
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 755,
+          "end_line": 759
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "parent": "turn",
+      "name": "发布 agent/error",
+      "service": "AgentLoop",
+      "start": 1700,
+      "duration": 40,
+      "detail": "信号没有取消。本例为普通 Error，回合错误码为 UNKNOWN。若原错误为 LlmError，则保留结构化失败信息。驱动发布 agent/error 后重新抛出。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 390,
+          "end_line": 412
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 268,
+          "end_line": 274
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 755,
+          "end_line": 758
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "parent": "turn",
+      "name": "写 turn/end · error",
+      "service": "Session",
+      "start": 1740,
+      "duration": 60,
+      "detail": "finally 写入原始回合失败原因。kick 收到已报告的异常后结束本次驱动。测试随后用新的 followup 唤醒，下一请求能看到三组配对记录。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 412,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 276,
+          "end_line": 288
+        },
+        {
+          "path": "packages/core/agent-loop/tests/tool-calls.spec.ts",
+          "line": 755,
+          "end_line": 778
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "场景取自调度故障测试",
+      "items": [
+        "本例以 tool-calls.spec.ts 中 complete 抛错的测试为依据，时间均为示意。测试注入内部异常，普通工具执行出错通常会转为单次调用的错误结果。"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "不要自动重做结果未知的操作",
+      "items": [
+        "有 tool/call 而缺结果时，驱动无法据此断定工具是否产生了副作用。恢复只补错误记录。",
+        "如果连补写也失败，驱动会用 AggregateError 同时保留原错误和补写错误。"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "取消与故障的记录不同",
+      "items": [
+        "调度器正常处理取消时，先等待已启动的调用，对尚未分派的调用补 tool/call 和 ABORTED_BEFORE_DISPATCH 结果。",
+        "本图中调度器异常退出，步骤按已有日志补结果。第三个工具没有 tool/call，结果为 TOOL_NOT_STARTED。"
+      ]
+    }
+  ]
+}

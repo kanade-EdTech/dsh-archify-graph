@@ -1,0 +1,805 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "01　应用启动、远程调用与订阅",
+    "subtitle": "上方是进程启动与本地驱动。下方沿 Web 请求看三道检查，以及会话如何回到页面。",
+    "locale": "zh-CN",
+    "visual_preset": "signal-flow",
+    "output": "dsh-access.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-architecture.html"
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "launcher",
+      "type": "frontend",
+      "icon": "terminal",
+      "label": "命令行与 SDK",
+      "sublabel": "dsh · TS / Python",
+      "row": 0,
+      "col": 0,
+      "explanation": "可按名称启动应用。SDK 默认选择 sdk，通过 stdio 发送逐行 JSON-RPC 消息。",
+      "sources": [
+        {
+          "path": "docs/architecture.md",
+          "line": 34,
+          "end_line": 40
+        },
+        {
+          "path": "packages/sdk/README.md",
+          "line": 12
+        },
+        {
+          "path": "packages/sdk/client/src/launch.ts",
+          "line": 132,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "boot",
+      "type": "backend",
+      "icon": "sync",
+      "label": "配置加载器",
+      "sublabel": "按序装配 Cordis 插件",
+      "row": 0,
+      "col": 1,
+      "explanation": "Bundle 按清单顺序加载，随后依次覆盖 Profile、主目录和 --patch。配置或启动失败会报告错误并退出。",
+      "sources": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        },
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 9,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "type": "backend",
+      "icon": "terminal",
+      "label": "进程内驱动",
+      "sublabel": "Headless · SDK 服务 · ACP",
+      "row": 0,
+      "col": 2,
+      "explanation": "这三种应用插件分别处理命令行任务、SDK 请求和 ACP 请求。它们可直接使用 Agent 服务。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 403,
+          "end_line": 429
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        },
+        {
+          "path": "packages/acp/acp/src/session.ts",
+          "line": 270,
+          "end_line": 284
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "type": "external",
+      "icon": "webhook",
+      "label": "可选触发器",
+      "sublabel": "实验性 Webhook / IM",
+      "row": 0,
+      "col": 3,
+      "explanation": "Webhook 规则创建工作区会话。IM 根据会话是否已存在选择创建或恢复。需要额外装配。",
+      "sources": [
+        {
+          "path": "packages/experimental/webhook/src/session.ts",
+          "line": 152,
+          "end_line": 175
+        },
+        {
+          "path": "packages/experimental/im/src/hosting.ts",
+          "line": 101,
+          "end_line": 107
+        },
+        {
+          "path": "packages/README.md",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "id": "shell",
+      "type": "frontend",
+      "icon": "frontend",
+      "label": "Electron 主进程",
+      "sublabel": "加载本地页面 · 保管凭证",
+      "row": 1,
+      "col": 0,
+      "explanation": "保留的 desktop 配置由桌面应用管理。主进程在内存中持有每次启动生成的 Host 凭证。",
+      "sources": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "line": 154
+        }
+      ]
+    },
+    {
+      "id": "webhost",
+      "type": "backend",
+      "icon": "server",
+      "label": "Web Host",
+      "sublabel": "Web 配置或桌面子进程",
+      "row": 1,
+      "col": 1,
+      "explanation": "Web 应用挂载服务器和控制器。桌面应用在 Electron Node 子进程内运行同一应用，启动时另走 IPC。",
+      "sources": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        },
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 14,
+          "end_line": 16
+        },
+        {
+          "path": "packages/bundle/web-app/cordis.patch.yml",
+          "line": 205,
+          "end_line": 218
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "type": "backend",
+      "icon": "tool",
+      "label": "会话控制器",
+      "sublabel": "创建 · 恢复 · 提交输入",
+      "row": 1,
+      "col": 2,
+      "explanation": "提交时校验附件、请求 ID 和活动 Agent。重复请求可返回已有接收确认。",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 306,
+          "end_line": 322
+        },
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 439,
+          "end_line": 455
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 419
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "backend",
+      "icon": "bot",
+      "label": "Agent 服务",
+      "sublabel": "ctx.agents · 收件箱",
+      "row": 1,
+      "col": 3,
+      "explanation": "AgentLoop 注册工厂。followup 投递至下一轮，steer 投递至下一步。接收成功只代表输入已受理。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 190,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "end_line": 192
+        },
+        {
+          "path": "packages/core/agent-loop/src/index.ts",
+          "line": 316,
+          "end_line": 326
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "type": "frontend",
+      "icon": "globe",
+      "label": "Web 页面",
+      "sublabel": "浏览器或桌面渲染器",
+      "row": 2,
+      "col": 0,
+      "explanation": "浏览器由 Host 提供入口，桌面端加载本地资源。两者共用逻辑上的会话 API。",
+      "sources": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 30,
+          "end_line": 34
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 207,
+          "end_line": 220
+        }
+      ]
+    },
+    {
+      "id": "admit",
+      "type": "security",
+      "icon": "key",
+      "label": "请求来源与身份",
+      "sublabel": "Host / Origin → Peer",
+      "row": 2,
+      "col": 1,
+      "explanation": "先检查受信任的请求来源。受保护路由还要求有效身份。浏览器默认使用 Token 换取 Cookie，桌面端由主进程附加凭证。",
+      "sources": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 43,
+          "end_line": 53
+        },
+        {
+          "path": "packages/client/connection/src/index.ts",
+          "line": 120,
+          "end_line": 134
+        },
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "line": 626,
+          "end_line": 639
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "security",
+      "icon": "gateway",
+      "label": "Typert 网关",
+      "sublabel": "参数与资源权限",
+      "row": 2,
+      "col": 2,
+      "explanation": "校验方法参数。非 owner 调用还需解析资源并通过 remoteAccess，失败时不会激活目标服务。",
+      "sources": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 261,
+          "end_line": 293
+        },
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 784,
+          "end_line": 823
+        },
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 838,
+          "end_line": 858
+        }
+      ]
+    },
+    {
+      "id": "feed",
+      "type": "messagebus",
+      "icon": "queue",
+      "label": "会话事件源",
+      "sublabel": "日志事件 · 可选实时帧",
+      "row": 2,
+      "col": 3,
+      "explanation": "会话按序号发布提交事件。Agent 另发瞬时帧，只有订阅时显式开启才加入会话流。",
+      "sources": [
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 487,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 471,
+          "end_line": 486
+        },
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 67,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "type": "security",
+      "icon": "stop",
+      "label": "连接拒绝",
+      "sublabel": "403 来源 · 401 身份",
+      "row": 3,
+      "col": 1,
+      "explanation": "来源不可信时返回 403。受保护的 HTTP 请求缺少有效身份时返回 401。认证不可用还可能返回 503。",
+      "sources": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 51
+        },
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "line": 630,
+          "end_line": 636
+        }
+      ]
+    },
+    {
+      "id": "denied",
+      "type": "security",
+      "icon": "lock",
+      "label": "方法拒绝",
+      "sublabel": "remote-access/denied",
+      "row": 3,
+      "col": 2,
+      "explanation": "非 owner 的资源不可解析或策略拒绝时，在查找接收服务之前抛出远程错误。",
+      "sources": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 786,
+          "end_line": 812
+        }
+      ]
+    },
+    {
+      "id": "follow",
+      "type": "messagebus",
+      "icon": "sync",
+      "label": "会话订阅流",
+      "sublabel": "先快照，再增量",
+      "row": 3,
+      "col": 3,
+      "explanation": "先绑定监听器，再取历史和投影。使用游标与实时帧基线衔接后续增量。",
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 32,
+          "end_line": 57
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 72,
+          "end_line": 77
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "id": "identity",
+      "kind": "security-group",
+      "label": "Web 请求检查",
+      "wraps": [
+        "admit",
+        "gateway",
+        "blocked",
+        "denied"
+      ]
+    },
+    {
+      "id": "session",
+      "kind": "region",
+      "label": "会话服务",
+      "wraps": [
+        "controller",
+        "agents"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "launcher-boot",
+      "from": "launcher",
+      "to": "boot",
+      "label": "选择 Profile",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 13,
+          "end_line": 17
+        },
+        {
+          "path": "packages/sdk/client/src/launch.ts",
+          "line": 132,
+          "end_line": 146
+        }
+      ]
+    },
+    {
+      "id": "boot-direct",
+      "from": "boot",
+      "to": "direct",
+      "label": "非 Web 示例",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 9,
+          "end_line": 28
+        },
+        {
+          "path": "apps/cli/reference/README.md",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "id": "boot-webhost",
+      "from": "boot",
+      "to": "webhost",
+      "label": "web",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/util/official-bundles/src/bundles.ts",
+          "line": 14,
+          "end_line": 16
+        },
+        {
+          "path": "packages/bundle/web-app/cordis.patch.yml",
+          "line": 205,
+          "end_line": 218
+        }
+      ]
+    },
+    {
+      "id": "direct-agents",
+      "from": "direct",
+      "to": "agents",
+      "label": "创建或恢复",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 358,
+          "end_line": 367
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 749,
+          "end_line": 779
+        },
+        {
+          "path": "packages/acp/acp/src/session.ts",
+          "line": 120,
+          "end_line": 148
+        }
+      ],
+      "detail": "Headless、SDK 服务和 ACP 各自使用注册表。SDK 的 session.event 通知通过标准输出返回客户端，Headless 刷新会话后输出最终结果。"
+    },
+    {
+      "id": "other-agents",
+      "from": "other",
+      "to": "agents",
+      "label": "启用后接入",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/experimental/webhook/src/session.ts",
+          "line": 152,
+          "end_line": 175
+        },
+        {
+          "path": "packages/experimental/im/src/hosting.ts",
+          "line": 101,
+          "end_line": 107
+        }
+      ]
+    },
+    {
+      "id": "shell-webhost",
+      "from": "shell",
+      "to": "webhost",
+      "label": "启动与 IPC",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "line": 154
+        }
+      ]
+    },
+    {
+      "id": "shell-page",
+      "from": "shell",
+      "to": "page",
+      "label": "加载本地包",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "apps/desktop/README.md",
+          "line": 40,
+          "end_line": 42
+        }
+      ]
+    },
+    {
+      "id": "webhost-page",
+      "from": "webhost",
+      "to": "page",
+      "label": "浏览器入口",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/host/frontend-static/src/index.ts",
+          "line": 122,
+          "end_line": 140
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 43
+        }
+      ],
+      "detail": "首页要求认证，普通静态资源允许匿名读取，仍受来源校验约束。"
+    },
+    {
+      "id": "webhost-admit",
+      "from": "webhost",
+      "to": "admit",
+      "label": "注册检查",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/client/connection/src/index.ts",
+          "line": 120,
+          "end_line": 135
+        },
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "line": 626,
+          "end_line": 639
+        }
+      ]
+    },
+    {
+      "id": "page-admit",
+      "from": "page",
+      "to": "admit",
+      "label": "HTTP / WS",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 34
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "id": "admit-blocked",
+      "from": "admit",
+      "to": "blocked",
+      "label": "来源或身份失败",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 51
+        },
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "line": 630,
+          "end_line": 636
+        }
+      ]
+    },
+    {
+      "id": "admit-gateway",
+      "from": "admit",
+      "to": "gateway",
+      "label": "身份有效",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 261,
+          "end_line": 293
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "id": "gateway-denied",
+      "from": "gateway",
+      "to": "denied",
+      "label": "无权访问",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 788,
+          "end_line": 810
+        }
+      ]
+    },
+    {
+      "id": "gateway-controller",
+      "from": "gateway",
+      "to": "controller",
+      "label": "允许调用",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "line": 811,
+          "end_line": 858
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 317,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "controller-agents",
+      "from": "controller",
+      "to": "agents",
+      "label": "投递提示",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 419
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 177,
+          "end_line": 183
+        }
+      ]
+    },
+    {
+      "id": "agents-feed",
+      "from": "agents",
+      "to": "feed",
+      "label": "提交或发帧",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 473,
+          "end_line": 495
+        },
+        {
+          "path": "packages/core/session-store/src/index.ts",
+          "line": 487,
+          "end_line": 496
+        }
+      ]
+    },
+    {
+      "id": "gateway-follow",
+      "from": "gateway",
+      "to": "follow",
+      "label": "允许订阅",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 457,
+          "end_line": 459
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 32,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "feed-follow",
+      "from": "feed",
+      "to": "follow",
+      "label": "按会话筛选",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/history/assistant-stream.ts",
+          "line": 67,
+          "end_line": 77
+        },
+        {
+          "path": "packages/api/session-controller/src/history/listener.ts",
+          "line": 35,
+          "end_line": 44
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 35,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "follow-page",
+      "from": "follow",
+      "to": "page",
+      "label": "经网关回传",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 73,
+          "end_line": 77
+        },
+        {
+          "path": "packages/api/session-controller/src/client/transport.ts",
+          "line": 207,
+          "end_line": 226
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "line": 34
+        }
+      ],
+      "fromSide": "bottom",
+      "toSide": "bottom",
+      "detail": "会话订阅经网关的 WebSocket 复用流返回浏览器或桌面页面。拒绝路径不会进入这条流。"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "配置优先级",
+      "items": [
+        "依次应用 Bundle、Profile、主目录、命令行补丁。后层替换目标行的完整 config。",
+        "web 与 sdk-preset 默认启用热重载。sdk-minimal 和 cua-mcp 各自装配独立插件树。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "输入确认和回复分开",
+      "items": [
+        "普通调用走 HTTP POST。提示被接受后，页面通过 /api/remote.mux 上的 session.follow 观察后续输出。",
+        "桌面 IPC 管理启动和退出。业务请求与订阅仍经 Web Host。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "其他入口的返回方式",
+      "items": [
+        "SDK 通过标准输入输出接收 session.event 通知。Headless 等待空闲和会话刷新，最终文本写到标准输出。",
+        "Webhook 与 IM 属于可选实验插件，图中只展示它们接入 Agent 的位置。"
+      ]
+    }
+  ]
+}

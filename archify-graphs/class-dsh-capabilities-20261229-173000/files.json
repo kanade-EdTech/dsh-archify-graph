@@ -1,0 +1,431 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "文件目标、写入策略与远端读写",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-capabilities-20261229-173000/dsh-class-files.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "本地写入",
+        "focus": [
+          "fs_target",
+          "file_system",
+          "local_fs",
+          "sandboxed_fs",
+          "sandbox_policy_service"
+        ],
+        "note": "写入前按模式检查目标，移动文件时检查两端。"
+      },
+      {
+        "id": "focus_2",
+        "label": "SSH 文件操作",
+        "focus": [
+          "file_system",
+          "ssh_fs",
+          "sandbox_policy_service",
+          "ssh_connection"
+        ],
+        "note": "SSH 实现直接继承文件抽象，写操作把策略交给远端。"
+      }
+    ],
+    "parentHref": "dsh-class-capabilities.html"
+  },
+  "types": [
+    {
+      "id": "file_system",
+      "label": "FileSystem",
+      "kind": "abstract",
+      "sublabel": "ctx.fs · 路径与文件操作",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "path: string, opts?: { cwd?: string; signal?: AbortSignal }",
+          "returns": "Promise<FsTarget>",
+          "abstract": true
+        },
+        {
+          "name": "processPath",
+          "visibility": "public",
+          "parameters": "target: FsTarget",
+          "returns": "string",
+          "abstract": true
+        },
+        {
+          "name": "readText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<string>",
+          "abstract": true
+        },
+        {
+          "name": "listDir",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<FsDirEntry[]>",
+          "abstract": true
+        },
+        {
+          "name": "writeText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsWriteOutcome>",
+          "abstract": true
+        },
+        {
+          "name": "editText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, edit: FsEditRequest, expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsEditOutcome>",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 115,
+          "end_line": 170
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 233,
+          "end_line": 300
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 345,
+          "end_line": 351
+        }
+      ]
+    },
+    {
+      "id": "fs_target",
+      "label": "FsTarget",
+      "kind": "interface",
+      "sublabel": "解析后的文件标识与显示路径",
+      "attributes": [
+        {
+          "name": "targetKey",
+          "visibility": "public",
+          "type": "FsTargetKey"
+        },
+        {
+          "name": "displayPath",
+          "visibility": "public",
+          "type": "string"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "line": 60,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "local_fs",
+      "label": "LocalFileSystem",
+      "kind": "class",
+      "sublabel": "本地文件读写",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "path: string, opts?: { cwd?: string; signal?: AbortSignal }",
+          "returns": "Promise<FsTarget>"
+        },
+        {
+          "name": "readText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, signal?: AbortSignal",
+          "returns": "Promise<string>"
+        },
+        {
+          "name": "writeText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal",
+          "returns": "Promise<FsWriteOutcome>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 58,
+          "end_line": 137
+        },
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 166,
+          "end_line": 186
+        }
+      ]
+    },
+    {
+      "id": "sandboxed_fs",
+      "label": "SandboxedFileSystem",
+      "kind": "class",
+      "sublabel": "本地写入前检查路径",
+      "methods": [
+        {
+          "name": "writeText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsWriteOutcome>"
+        },
+        {
+          "name": "checkedTarget",
+          "visibility": "private",
+          "parameters": "target: FsTarget, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsTarget>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 35,
+          "end_line": 66
+        },
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 150,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs",
+      "label": "SshFileSystem",
+      "kind": "class",
+      "sublabel": "通过 SSH 执行文件操作",
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "path: string, opts?: { cwd?: string; signal?: AbortSignal }",
+          "returns": "Promise<FsTarget>"
+        },
+        {
+          "name": "writeText",
+          "visibility": "public",
+          "parameters": "target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy",
+          "returns": "Promise<FsWriteOutcome>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 16,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "sandbox_policy_service",
+      "label": "SandboxPolicyService",
+      "kind": "class",
+      "sublabel": "ctx.sandboxPolicy · 解析有效策略",
+      "attributes": [
+        {
+          "name": "defaultMode",
+          "visibility": "public",
+          "type": "SandboxMode"
+        },
+        {
+          "name": "workspaceRoot",
+          "visibility": "public",
+          "type": "string"
+        }
+      ],
+      "methods": [
+        {
+          "name": "resolve",
+          "visibility": "public",
+          "parameters": "request: SandboxPolicyRequest = {}",
+          "returns": "SandboxExecutionPolicy"
+        },
+        {
+          "name": "registerWritableRoot",
+          "visibility": "public",
+          "parameters": "session: Session, directory: string",
+          "returns": "() => void"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/sandbox/sandbox-policy/src/index.ts",
+          "line": 124,
+          "end_line": 139
+        },
+        {
+          "path": "packages/sandbox/sandbox-policy/src/index.ts",
+          "line": 225,
+          "end_line": 267
+        }
+      ]
+    },
+    {
+      "id": "ssh_connection",
+      "label": "SshConnection",
+      "kind": "class",
+      "sublabel": "ctx.ssh · RPC 与数据流",
+      "methods": [
+        {
+          "name": "request<T>",
+          "visibility": "public",
+          "parameters": "method: string, params: unknown, result: z.ZodType<T>, signal?: AbortSignal, wait: boolean = false",
+          "returns": "Promise<T>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/ssh/ssh/src/index.ts",
+          "line": 59,
+          "end_line": 136
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "local_fs__file_system",
+      "from": "local_fs",
+      "to": "file_system",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "line": 58,
+          "end_line": 58
+        }
+      ]
+    },
+    {
+      "id": "sandboxed_fs__local_fs",
+      "from": "sandboxed_fs",
+      "to": "local_fs",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 35,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs__file_system",
+      "from": "ssh_fs",
+      "to": "file_system",
+      "kind": "inheritance",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 16,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs__ssh_connection",
+      "from": "ssh_fs",
+      "to": "ssh_connection",
+      "kind": "dependency",
+      "label": "文件 RPC",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 78,
+          "end_line": 92
+        },
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 125,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "file_system__fs_target",
+      "from": "file_system",
+      "to": "fs_target",
+      "kind": "dependency",
+      "label": "解析后按目标读写",
+      "citations": [
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 160,
+          "end_line": 170
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 233,
+          "end_line": 234
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "line": 294,
+          "end_line": 301
+        }
+      ]
+    },
+    {
+      "id": "sandboxed_fs__sandbox_policy_service",
+      "from": "sandboxed_fs",
+      "to": "sandbox_policy_service",
+      "kind": "dependency",
+      "label": "未传策略时解析",
+      "citations": [
+        {
+          "path": "packages/fs/fs-sandbox/src/index.ts",
+          "line": 150,
+          "end_line": 171
+        }
+      ]
+    },
+    {
+      "id": "ssh_fs__sandbox_policy_service",
+      "from": "ssh_fs",
+      "to": "sandbox_policy_service",
+      "kind": "dependency",
+      "label": "写入未传策略时解析",
+      "citations": [
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 78,
+          "end_line": 92
+        },
+        {
+          "path": "packages/ssh/fs-ssh/src/index.ts",
+          "line": 112,
+          "end_line": 125
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "本地写入判定",
+      "items": [
+        "read-only 拒绝写入。workspace-write 重新解析显示路径，确认新目标位于允许的根目录内，再将新目标交给本地实现。",
+        "danger-full-access 直接使用原目标。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "返回类型",
+      "items": [
+        "文本写入返回 FsWriteOutcome，编辑返回 FsEditOutcome。调用方还可以提供预期版本或写入意图。"
+      ]
+    }
+  ]
+}

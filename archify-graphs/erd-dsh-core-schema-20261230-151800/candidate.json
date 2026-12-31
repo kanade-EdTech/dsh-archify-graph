@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "DeepSeek Harness 核心数据模型",
+    "locale": "zh-CN",
+    "output": ".archify/erd-dsh-core-schema-20261230-151800/dsh-core-schema.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "environments",
+      "label": "environments",
+      "sublabel": "工作区目录环境 (KV v3)",
+      "tag": "项目与调度",
+      "row": 0,
+      "col": 0,
+      "detail": "每个工作区独占一条环境记录，resources 首项为主目录且存物理路径。",
+      "sources": [
+        {
+          "path": "packages/workspace/workspace/src/spec.ts",
+          "line": 31,
+          "end_line": 35
+        }
+      ],
+      "attributes": [
+        { "name": "environment_id", "type": "EnvironmentId", "key": "pk" },
+        { "name": "resources", "type": "{kind:'dir',path}[]" },
+        { "name": "createdAt", "type": "ISO-8601" },
+        { "name": "updatedAt", "type": "ISO-8601" }
+      ]
+    },
+    {
+      "id": "workspaces",
+      "label": "workspaces",
+      "sublabel": "项目分组与会话账本 (KV v3)",
+      "tag": "项目与调度",
+      "row": 1,
+      "col": 0,
+      "detail": "按 WorkspaceId 管理项目标题、默认环境与有序 sessionIds；删除项目不删会话。",
+      "sources": [
+        {
+          "path": "packages/workspace/workspace/src/spec.ts",
+          "line": 46,
+          "end_line": 52
+        }
+      ],
+      "attributes": [
+        { "name": "workspace_id", "type": "WorkspaceId", "key": "pk" },
+        { "name": "title", "type": "string" },
+        { "name": "defaultEnvironmentId", "type": "EnvironmentId", "key": "uk" },
+        { "name": "sessionIds", "type": "SessionId[]" },
+        { "name": "createdAt", "type": "ISO-8601" },
+        { "name": "updatedAt", "type": "ISO-8601" }
+      ]
+    },
+    {
+      "id": "schedule_tasks",
+      "label": "schedule_tasks",
+      "sublabel": "宿主定时投递任务 (KV v3)",
+      "tag": "项目与调度",
+      "row": 2,
+      "col": 0,
+      "detail": "独立于会话存活的定时任务，可向既有会话投递或在指定工作区创建新会话。",
+      "sources": [
+        {
+          "path": "packages/schedule/schedule/src/storage.ts",
+          "line": 187,
+          "end_line": 193
+        },
+        {
+          "path": "packages/schedule/schedule/src/storage.ts",
+          "line": 258,
+          "end_line": 261
+        }
+      ],
+      "attributes": [
+        { "name": "schedule_id", "type": "ScheduleId", "key": "pk" },
+        { "name": "status", "type": "active|paused|ended" },
+        { "name": "target", "type": "session|new_once|new" },
+        { "name": "involvedSessionIds", "type": "SessionId[]" },
+        { "name": "lastDelivery", "type": "DeliveryReceipt?" },
+        { "name": "deliveryHistory", "type": "DeliveryHistory" }
+      ]
+    },
+    {
+      "id": "projection_checkpoints",
+      "label": "projection_checkpoints",
+      "sublabel": "会话投影检查点缓存 (KV v7)",
+      "tag": "会话与事件",
+      "row": 0,
+      "col": 1,
+      "detail": "按 SessionId 缓存投影折叠状态，校验 identity 后复用，损坏或过期时丢弃重放。",
+      "sources": [
+        {
+          "path": "packages/session/session-projection-cache/src/spec.ts",
+          "line": 62,
+          "end_line": 83
+        },
+        {
+          "path": "packages/session/session-projection-cache/src/spec.ts",
+          "line": 110,
+          "end_line": 117
+        }
+      ],
+      "attributes": [
+        { "name": "session_id", "type": "SessionId", "key": "pk" },
+        { "name": "identity", "type": "CheckpointIdentity" },
+        { "name": "rows", "type": "Record<key,{ver,seq,val}>" }
+      ]
+    },
+    {
+      "id": "sessions",
+      "label": "sessions",
+      "sublabel": "会话主表与头元数据 (SQLite v3)",
+      "tag": "会话与事件",
+      "row": 1,
+      "col": 1,
+      "detail": "持久化会话元数据并指向头分段 head_segment_id；JSON 头字段映射为虚拟生成列。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 41,
+          "end_line": 61
+        }
+      ],
+      "attributes": [
+        { "name": "session_key", "type": "INTEGER", "key": "pk" },
+        { "name": "session_id", "type": "TEXT", "key": "uk" },
+        { "name": "head_segment_id", "type": "INTEGER", "key": ["uk", "fk"], "references": "segments.segment_id" },
+        { "name": "header", "type": "TEXT (JSON)" },
+        { "name": "inherited_count", "type": "INTEGER" },
+        { "name": "created_at", "type": "INTEGER (gen)" },
+        { "name": "cwd", "type": "TEXT (gen)" },
+        { "name": "parent_session", "type": "TEXT (gen)" },
+        { "name": "origin", "type": "TEXT (gen)" },
+        { "name": "agent_preset", "type": "TEXT (gen)" },
+        { "name": "last_opened_at", "type": "INTEGER" }
+      ]
+    },
+    {
+      "id": "events",
+      "label": "events",
+      "sublabel": "只追加会话事件日志 (SQLite v3)",
+      "tag": "会话与事件",
+      "row": 2,
+      "col": 1,
+      "detail": "触发器强制只追加，禁止删除；仅已冷归档分段可在 codec 254 与内联编码间切换。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 71,
+          "end_line": 84
+        }
+      ],
+      "attributes": [
+        { "name": "event_no", "type": "INTEGER", "key": "pk" },
+        { "name": "segment_id", "type": "INTEGER", "key": ["fk", "uk"], "references": "segments.segment_id" },
+        { "name": "seq", "type": "INTEGER", "key": "uk" },
+        { "name": "type", "type": "TEXT" },
+        { "name": "time", "type": "INTEGER" },
+        { "name": "surface_op", "type": "TEXT?" },
+        { "name": "source_seqs", "type": "TEXT?" },
+        { "name": "ignorable", "type": "INTEGER?" },
+        { "name": "codec", "type": "INTEGER" },
+        { "name": "data", "type": "ANY" }
+      ]
+    },
+    {
+      "id": "cold_segments",
+      "label": "cold_segments",
+      "sublabel": "冷归档负载清单 (SQLite v3)",
+      "tag": "分段与归档",
+      "row": 0,
+      "col": 2,
+      "detail": "记录卸载至外部归档文件的分段路径、SHA-256 校验和与字节数。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 63,
+          "end_line": 68
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER", "key": ["pk", "fk"], "references": "segments.segment_id" },
+        { "name": "archive", "type": "TEXT", "key": "uk" },
+        { "name": "sha256", "type": "TEXT" },
+        { "name": "bytes", "type": "INTEGER" }
+      ]
+    },
+    {
+      "id": "segments",
+      "label": "segments",
+      "sublabel": "分叉分段树节点 (SQLite v3)",
+      "tag": "分段与归档",
+      "row": 1,
+      "col": 2,
+      "detail": "通过 parent_id 与 base_seq 组成不可变分叉树，触发器禁止修改祖先关系。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 4,
+          "end_line": 11
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER", "key": "pk" },
+        { "name": "segment_uuid", "type": "TEXT", "key": "uk" },
+        { "name": "parent_id", "type": "INTEGER?", "key": "fk", "references": "segments.segment_id" },
+        { "name": "base_seq", "type": "INTEGER" }
+      ]
+    },
+    {
+      "id": "segment_paths",
+      "label": "segment_paths",
+      "sublabel": "分段祖先闭包表 (SQLite v3)",
+      "tag": "分段与归档",
+      "row": 2,
+      "col": 2,
+      "detail": "插入分段时由触发器自动维护全量祖先与 end_seq 截断界，单次 JOIN 读取历史。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 16,
+          "end_line": 29
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER", "key": ["pk", "fk"], "references": "segments.segment_id" },
+        { "name": "member_id", "type": "INTEGER", "key": ["pk", "fk"], "references": "segments.segment_id" },
+        { "name": "end_seq", "type": "INTEGER" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "workspace_env",
+      "from": "workspaces",
+      "to": "environments",
+      "label": "独占环境 (逻辑)",
+      "fromCardinality": "one",
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/workspace/workspace/src/spec.ts",
+          "line": 46,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "workspace_sessions",
+      "from": "workspaces",
+      "to": "sessions",
+      "label": "分组记账 (逻辑)",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "many",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/workspace/workspace/src/spec.ts",
+          "line": 46,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "schedule_workspace",
+      "from": "schedule_tasks",
+      "to": "workspaces",
+      "label": "创建目标 (逻辑)",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/schedule/schedule/src/storage.ts",
+          "line": 49,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "schedule_sessions",
+      "from": "schedule_tasks",
+      "to": "sessions",
+      "label": "投递关联 (逻辑)",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "many",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/schedule/schedule/src/storage.ts",
+          "line": 83,
+          "end_line": 103
+        },
+        {
+          "path": "packages/schedule/schedule/src/storage.ts",
+          "line": 187,
+          "end_line": 193
+        }
+      ]
+    },
+    {
+      "id": "checkpoint_session",
+      "from": "projection_checkpoints",
+      "to": "sessions",
+      "label": "缓存快照 (逻辑)",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-projection-cache/src/spec.ts",
+          "line": 110,
+          "end_line": 117
+        }
+      ]
+    },
+    {
+      "id": "session_head_segment",
+      "from": "sessions",
+      "to": "segments",
+      "label": "头分段 FK",
+      "fromCardinality": "one",
+      "toCardinality": "one",
+      "identifying": true,
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 41,
+          "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "events_segment",
+      "from": "events",
+      "to": "segments",
+      "label": "归属分段 FK",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": true,
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 71,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "cold_segment",
+      "from": "cold_segments",
+      "to": "segments",
+      "label": "冷归档 FK",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 63,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "paths_segment",
+      "from": "segment_paths",
+      "to": "segments",
+      "label": "祖先闭包 FK",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "identifying": true,
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 16,
+          "end_line": 29
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "约束分层：SQL 外键与领域 KV",
+      "items": [
+        "实线表示 SQLite v3.sql 中显式声明的外键约束，fk 标记仅保留给这类物理外键。",
+        "虚线表示跨存储域的逻辑引用，覆盖 workspace、schedule 与 session_projcache。",
+        "sessions 的 created_at、cwd、parent_session 等字段为 JSON header 虚拟生成列。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "分叉血缘与只追加不变量",
+      "items": [
+        "segments.parent_id 自引用构成不可变分叉树，segment_paths 闭包表支持单次 JOIN。",
+        "sessions.parent_session 与 origin 记录 subagent、side 或 rewind 会话血缘。",
+        "触发器禁止修改分段祖先关系及删除 events，确保历史日志可重放且一致。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "故障与生命周期边界",
+      "items": [
+        "删除 workspace 仅移除分组与独占环境记录，不会删除目录文件或 sessions 历史。",
+        "projection_checkpoints 为可丢弃缓存，采用 backup-and-skip 策略，失效时重放日志。",
+        "仅当分段记录在 cold_segments 时，events 才可在 codec 254 与内联编码间切换。"
+      ]
+    }
+  ]
+}

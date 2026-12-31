@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "DeepSeek 请求与响应数据流",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/transport.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "请求来源"
+    },
+    {
+      "label": "适配器输入"
+    },
+    {
+      "label": "图片处理"
+    },
+    {
+      "label": "组装与发送"
+    },
+    {
+      "label": "返回运行时"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "request",
+      "label": "模型请求",
+      "sublabel": "消息、工具与配置",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 731,
+          "end_line": 747
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1188,
+          "end_line": 1198
+        }
+      ],
+      "href": "request.html"
+    },
+    {
+      "stage": 0,
+      "id": "attachments",
+      "label": "附件服务",
+      "sublabel": "读取图片版本",
+      "type": "database",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 76,
+          "end_line": 81
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 49,
+          "end_line": 63
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "connection",
+      "label": "连接与模型",
+      "sublabel": "选定提供方",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 56,
+          "end_line": 69
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 55,
+          "end_line": 57
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 80,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "project",
+      "label": "适配器投影",
+      "sublabel": "按模型能力转换",
+      "type": "backend",
+      "detail": "文件转为文本，纯文本模型接收图片替代信息。还会处理工具更新、输出上限和适配器专有回放数据。",
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1106,
+          "end_line": 1134
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1030,
+          "end_line": 1043
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "auth",
+      "label": "请求授权",
+      "sublabel": "由提供方解析",
+      "type": "security",
+      "detail": "凭据不可用时抛出错误，终止本次请求。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 110,
+          "end_line": 122
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "images",
+      "label": "图片准备",
+      "sublabel": "无图片则直通",
+      "type": "backend",
+      "detail": "已卸载图片转成文字。其余图片需可用的视觉模型和附件服务，并通过大小检查。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 49,
+          "end_line": 63
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 111,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "files",
+      "label": "文件引用解析",
+      "sublabel": "复用或上传",
+      "type": "backend",
+      "detail": "有效缓存可直接复用。缺少引用时可向 Files API 上传图片，文件解析失败时改试内联。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 86,
+          "end_line": 97
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/file-store.ts",
+          "line": 195,
+          "end_line": 222
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/files-api.ts",
+          "line": 202,
+          "end_line": 208
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "api",
+      "label": "Files API",
+      "sublabel": "POST /files",
+      "type": "external",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/files-api.ts",
+          "line": 202,
+          "end_line": 208
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/file-store.ts",
+          "line": 274,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "body",
+      "label": "请求序列化",
+      "sublabel": "系统、消息与工具",
+      "type": "backend",
+      "detail": "工具结果按调用 ID 编成用户侧 tool_result。仍有未配对调用时拒绝发送。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/serialize.ts",
+          "line": 70,
+          "end_line": 79
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/serialize.ts",
+          "line": 107,
+          "end_line": 129
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/serialize.ts",
+          "line": 146,
+          "end_line": 168
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "extensions",
+      "label": "请求扩展",
+      "sublabel": "按配置附加",
+      "type": "backend",
+      "detail": "可选字段参与同一次请求。扩展无法序列化时回退为基础请求体。",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 147,
+          "end_line": 154
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/host.ts",
+          "line": 80,
+          "end_line": 82
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 28,
+          "end_line": 49
+        }
+      ],
+      "href": "upload.html"
+    },
+    {
+      "stage": 3,
+      "id": "messages",
+      "label": "Messages API",
+      "sublabel": "POST /messages",
+      "type": "external",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 156,
+          "end_line": 178
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "id": "frames",
+      "label": "响应流转换",
+      "sublabel": "SSE → 流块",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 193,
+          "end_line": 196
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1141,
+          "end_line": 1163
+        }
+      ],
+      "href": "attempt.html"
+    },
+    {
+      "stage": 4,
+      "id": "failure",
+      "label": "失败终止块",
+      "sublabel": "错误或中止",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1133,
+          "end_line": 1138
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1144,
+          "end_line": 1152
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1202,
+          "end_line": 1209
+        }
+      ],
+      "href": "attempt.html"
+    }
+  ],
+  "flows": [
+    {
+      "id": "request-to-project",
+      "from": "request",
+      "to": "project",
+      "label": "冻结参数",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1188,
+          "end_line": 1198
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1106,
+          "end_line": 1134
+        }
+      ]
+    },
+    {
+      "id": "connection-to-project",
+      "from": "connection",
+      "to": "project",
+      "label": "模型能力",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1080,
+          "end_line": 1093
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1106,
+          "end_line": 1116
+        }
+      ]
+    },
+    {
+      "id": "connection-to-auth",
+      "from": "connection",
+      "to": "auth",
+      "label": "连接配置",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 114,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "attachments-to-images",
+      "from": "attachments",
+      "to": "images",
+      "label": "按需读取图片",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 49,
+          "end_line": 63
+        }
+      ]
+    },
+    {
+      "id": "project-to-images",
+      "from": "project",
+      "to": "images",
+      "label": "转换后消息",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1133,
+          "end_line": 1134
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 107,
+          "end_line": 113
+        }
+      ]
+    },
+    {
+      "id": "auth-to-files",
+      "from": "auth",
+      "to": "files",
+      "label": "授权信息",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 114,
+          "end_line": 122
+        }
+      ]
+    },
+    {
+      "id": "images-to-files",
+      "from": "images",
+      "to": "files",
+      "label": "有图片时解析",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 86,
+          "end_line": 97
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 124,
+          "end_line": 133
+        }
+      ]
+    },
+    {
+      "id": "files-to-api",
+      "from": "files",
+      "to": "api",
+      "label": "需要上传时",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/file-store.ts",
+          "line": 195,
+          "end_line": 202
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/file-store.ts",
+          "line": 274,
+          "end_line": 292
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/files-api.ts",
+          "line": 202,
+          "end_line": 208
+        }
+      ]
+    },
+    {
+      "id": "api-to-files",
+      "from": "api",
+      "to": "files",
+      "label": "文件标识与期限",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/files-api.ts",
+          "line": 205,
+          "end_line": 208
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/file-store.ts",
+          "line": 276,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "files-to-body",
+      "from": "files",
+      "to": "body",
+      "label": "可用文件标识",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 127,
+          "end_line": 140
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/serialize.ts",
+          "line": 70,
+          "end_line": 79
+        }
+      ]
+    },
+    {
+      "id": "images-to-body",
+      "from": "images",
+      "to": "body",
+      "label": "消息或内联图片",
+      "variant": "emphasis",
+      "detail": "FileResolutionFailure 时改试 Base64，需重新检查内联大小。",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 127,
+          "end_line": 140
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/images.ts",
+          "line": 72,
+          "end_line": 78
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/serialize.ts",
+          "line": 70,
+          "end_line": 79
+        }
+      ]
+    },
+    {
+      "id": "body-to-extensions",
+      "from": "body",
+      "to": "extensions",
+      "label": "基础请求体",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 137,
+          "end_line": 154
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 40,
+          "end_line": 49
+        }
+      ]
+    },
+    {
+      "id": "extensions-to-messages",
+      "from": "extensions",
+      "to": "messages",
+      "label": "合成请求体",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/request-extensions.ts",
+          "line": 40,
+          "end_line": 51
+        },
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 162,
+          "end_line": 175
+        }
+      ]
+    },
+    {
+      "id": "auth-to-messages",
+      "from": "auth",
+      "to": "messages",
+      "label": "授权请求头",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 162,
+          "end_line": 175
+        }
+      ]
+    },
+    {
+      "id": "messages-to-frames",
+      "from": "messages",
+      "to": "frames",
+      "label": "成功响应流",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 193,
+          "end_line": 196
+        }
+      ]
+    },
+    {
+      "id": "messages-to-failure",
+      "from": "messages",
+      "to": "failure",
+      "label": "未恢复的错误",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 178,
+          "end_line": 195
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1144,
+          "end_line": 1152
+        }
+      ]
+    },
+    {
+      "id": "auth-to-failure",
+      "from": "auth",
+      "to": "failure",
+      "label": "缺少凭据",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/llm/llm-deepseek/src/adapter.ts",
+          "line": 114,
+          "end_line": 115
+        },
+        {
+          "path": "packages/llm/llm/src/index.ts",
+          "line": 1144,
+          "end_line": 1152
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "适用范围",
+      "items": [
+        "本图跟踪 llm/stream 委托给 DeepSeek 适配器的路径。其他适配器可使用不同的传输协议。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "文件与消息分开发送",
+      "items": [
+        "文件引用可复用。图片内联也有大小限制。服务端报告文件问题时可以重新解析再发。",
+        "收到成功响应后先通知扩展，再读取流。缺失响应体仍会报错。"
+      ]
+    }
+  ]
+}

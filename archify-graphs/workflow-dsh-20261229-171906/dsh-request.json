@@ -1,0 +1,665 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "一次模型请求如何重试与落盘",
+    "locale": "zh-CN",
+    "output": "dsh-request.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-workflow.html"
+  },
+  "lanes": [
+    {
+      "id": "req",
+      "label": "步骤与请求"
+    },
+    {
+      "id": "session",
+      "label": "会话记录"
+    },
+    {
+      "id": "stream",
+      "label": "流式响应"
+    },
+    {
+      "id": "EX",
+      "label": "失败与取消",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "phase0",
+      "label": "固定步骤输入",
+      "fromCol": 0,
+      "toCol": 0
+    },
+    {
+      "id": "phase1",
+      "label": "构建本次请求",
+      "fromCol": 1,
+      "toCol": 2
+    },
+    {
+      "id": "phase2",
+      "label": "处理模型响应",
+      "fromCol": 3,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "step",
+    "config",
+    "admit",
+    "freeze",
+    "stream",
+    "finish",
+    "message",
+    "outcome"
+  ],
+  "nodes": [
+    {
+      "id": "step",
+      "lane": "req",
+      "col": 0,
+      "type": "backend",
+      "icon": "filter",
+      "label": "固定本步输入",
+      "sublabel": "step/start",
+      "detail": "前置决策通过后才开始步骤。模型选择、提示词组装结果与 ToolStep 在同一步的多次尝试之间共享。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 295,
+          "end_line": 316
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 339,
+          "end_line": 355
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "lane": "req",
+      "col": 1,
+      "type": "backend",
+      "icon": "sync",
+      "label": "解析请求配置",
+      "sublabel": "agent/request · prepareCall",
+      "detail": "每次尝试重新提议配置。禁止在此改动已选的提供方、模型或推理强度。缺少适配器时允许中间件接管。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 436,
+          "end_line": 446
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 625,
+          "end_line": 656
+        }
+      ]
+    },
+    {
+      "id": "admit",
+      "lane": "session",
+      "col": 1,
+      "type": "database",
+      "icon": "database",
+      "label": "按需写入消息",
+      "sublabel": "系统更新、用户输入与上下文",
+      "detail": "每次刷新运行时上下文。仅首试写入获准的用户输入，重试时根据压缩情况重建系统提示。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 465
+        }
+      ]
+    },
+    {
+      "id": "freeze",
+      "lane": "session",
+      "col": 2,
+      "type": "backend",
+      "icon": "doc",
+      "label": "派生并冻结请求",
+      "sublabel": "deriveMessages · toolHistory",
+      "detail": "按需写入 request/header、工具增删提示及 request/context。对请求头、派生的历史消息和消息数组冻结后构建请求。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 669,
+          "end_line": 710
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 713,
+          "end_line": 747
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "lane": "stream",
+      "col": 3,
+      "type": "backend",
+      "icon": "bot",
+      "label": "接收流式输出",
+      "sublabel": "start → chunk",
+      "detail": "准备好的调用优先。否则通过 llm.stream 发起请求。每次尝试有独立标识，实时片段同步交给累积器与内容组装器。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 467,
+          "end_line": 489
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 49,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "attempt",
+      "lane": "session",
+      "col": 3,
+      "type": "database",
+      "icon": "database",
+      "label": "保存失败尝试",
+      "sublabel": "assistant/attempt",
+      "detail": "模型返回 error 或 aborted 结束原因时，先记录该次输出，再由结束钩子决定是否重试。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 489,
+          "end_line": 510
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "lane": "stream",
+      "col": 4,
+      "type": "backend",
+      "icon": "decision",
+      "label": "决定是否重试",
+      "sublabel": "agent/request-finish",
+      "detail": "结束钩子收到原因、用量、策略和时间等信息。默认不重试。返回 retry 后先补记尚未结算的尝试。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 496,
+          "end_line": 511
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 568
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "lane": "req",
+      "col": 4,
+      "type": "backend",
+      "icon": "sync",
+      "label": "准备同一步重发",
+      "sublabel": "按需执行 beforeResend",
+      "detail": "必要时先写 assistant/attempt。调用可选的 beforeResend，调用前后均检查取消信号。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 566
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 436,
+          "end_line": 449
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "lane": "session",
+      "col": 5,
+      "type": "database",
+      "icon": "database",
+      "label": "提交助手回复",
+      "sublabel": "assistant/message",
+      "detail": "未重试且模型正常结束时保存内容、模型来源、用量和该次流记录。只有写入成功后才发布 committed 结束帧。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 588
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 74,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "outcome",
+      "lane": "req",
+      "col": 5,
+      "type": "backend",
+      "icon": "flag",
+      "label": "判定下一阶段",
+      "sublabel": "先查上限，再查工具",
+      "detail": "达到 max-tokens 时直接交给步末判定。否则无调用返回 completed，有调用才进入工具批次。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "bad",
+      "lane": "EX",
+      "col": 1,
+      "type": "security",
+      "icon": "failure",
+      "label": "请求准备失败",
+      "sublabel": "步骤抛错并收尾",
+      "detail": "配置冲突或准备调用失败时，本次尝试尚未写入待接纳的用户消息。缺少适配器有独立的中间件路径。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 634,
+          "end_line": 656
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 355,
+          "end_line": 382
+        }
+      ]
+    },
+    {
+      "id": "cut",
+      "lane": "EX",
+      "col": 3,
+      "type": "security",
+      "icon": "stop",
+      "label": "流中取消",
+      "sublabel": "有前缀则保留，否则记尝试",
+      "detail": "仅限已开始、尚未结算且本地信号已取消的尝试。有可保留的内容就写 interrupted 为真的助手消息，否则写 assistant/attempt。随后向步骤抛出。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 539
+        },
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 122,
+          "end_line": 125
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "lane": "EX",
+      "col": 4,
+      "type": "security",
+      "icon": "failure",
+      "label": "本次尝试失败",
+      "sublabel": "抛错并结束步骤",
+      "detail": "未重试的失败结束原因转为 LlmError。流迭代抛错直接退出，已开始且尚未结算时尝试记录 assistant/attempt。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 552
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 569
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 403
+        }
+      ]
+    },
+    {
+      "id": "lost",
+      "lane": "EX",
+      "col": 5,
+      "type": "security",
+      "icon": "failure",
+      "label": "落盘失败",
+      "sublabel": "结束帧标记 abandoned",
+      "detail": "提交助手记录失败时不发布 committed。未结算的最终组装失败同样放弃该次实时输出。",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 79,
+          "end_line": 110
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 587
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 609,
+          "end_line": 612
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_step_config",
+      "from": "step",
+      "to": "config",
+      "label": "首次尝试",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 353,
+          "end_line": 362
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 438
+        }
+      ]
+    },
+    {
+      "id": "e_config_admit",
+      "from": "config",
+      "to": "admit",
+      "label": "配置已确定",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 437,
+          "end_line": 451
+        }
+      ]
+    },
+    {
+      "id": "e_config_bad",
+      "from": "config",
+      "to": "bad",
+      "label": "配置冲突或准备抛错",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 639,
+          "end_line": 655
+        }
+      ]
+    },
+    {
+      "id": "e_admit_freeze",
+      "from": "admit",
+      "to": "freeze",
+      "label": "接纳后构建",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 462,
+          "end_line": 466
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 735
+        }
+      ]
+    },
+    {
+      "id": "e_freeze_stream",
+      "from": "freeze",
+      "to": "stream",
+      "label": "发送只读请求",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 730,
+          "end_line": 747
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 466,
+          "end_line": 485
+        }
+      ]
+    },
+    {
+      "id": "e_stream_attempt",
+      "from": "stream",
+      "to": "attempt",
+      "label": "error 或 aborted",
+      "role": "branch",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 488,
+          "end_line": 495
+        }
+      ]
+    },
+    {
+      "id": "e_attempt_finish",
+      "from": "attempt",
+      "to": "finish",
+      "label": "记录后评估",
+      "role": "branch",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 490,
+          "end_line": 510
+        }
+      ]
+    },
+    {
+      "id": "e_stream_finish",
+      "from": "stream",
+      "to": "finish",
+      "label": "正常结束",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 487,
+          "end_line": 510
+        }
+      ]
+    },
+    {
+      "id": "e_finish_retry",
+      "from": "finish",
+      "to": "retry",
+      "label": "返回 retry",
+      "role": "branch",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 554,
+          "end_line": 564
+        }
+      ]
+    },
+    {
+      "id": "e_retry_config",
+      "from": "retry",
+      "to": "config",
+      "label": "信号有效且重发准备成功",
+      "role": "return",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 566
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 434,
+          "end_line": 438
+        }
+      ]
+    },
+    {
+      "id": "e_finish_message",
+      "from": "finish",
+      "to": "message",
+      "label": "正常且未重试",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 555,
+          "end_line": 586
+        }
+      ]
+    },
+    {
+      "id": "e_message_outcome",
+      "from": "message",
+      "to": "outcome",
+      "label": "写入成功",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "e_stream_cut",
+      "from": "stream",
+      "to": "cut",
+      "label": "本地取消且尚未结算",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 539
+        }
+      ]
+    },
+    {
+      "id": "e_stream_failed",
+      "from": "stream",
+      "to": "failed",
+      "label": "流迭代抛错且未取消",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 483,
+          "end_line": 488
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 512,
+          "end_line": 552
+        }
+      ]
+    },
+    {
+      "id": "e_finish_failed",
+      "from": "finish",
+      "to": "failed",
+      "label": "失败未重试或钩子抛错",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 496,
+          "end_line": 515
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 539,
+          "end_line": 552
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 567,
+          "end_line": 568
+        }
+      ]
+    },
+    {
+      "id": "e_message_lost",
+      "from": "message",
+      "to": "lost",
+      "label": "写入抛错",
+      "role": "error",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 79,
+          "end_line": 110
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 578,
+          "end_line": 587
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "重试复用哪些内容",
+      "items": [
+        "重试复用模型、工具快照和提示词组装结果。每次重发都刷新上下文、重新解析配置并派生历史。",
+        "同一步只认领一次输入，用户消息不会重复写入。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两种中止信号",
+      "items": [
+        "模型返回 aborted 后仍可重试。本地取消会中断当前工作，保留的部分回复标记为 interrupted。",
+        "已结算的失败尝试不会被改写成部分回复。"
+      ]
+    }
+  ]
+}

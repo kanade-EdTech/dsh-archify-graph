@@ -1,0 +1,869 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "participants": [
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "回合驱动",
+      "sublabel": "ReactLoopAgent",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 110,
+          "end_line": 125
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 319,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "批次调度器",
+      "sublabel": "准备 · 排序 · 提交",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 89
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 160
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "label": "工具管线",
+      "sublabel": "前置与后置检查",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 604,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "type": "external",
+      "label": "审批服务",
+      "sublabel": "按需请求决策",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 596
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "type": "backend",
+      "label": "工具执行",
+      "sublabel": "包装器 · 工具体",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 373,
+          "end_line": 401
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 445
+        }
+      ]
+    },
+    {
+      "id": "observer",
+      "type": "messagebus",
+      "label": "策略与观察者",
+      "sublabel": "前置 · 后置 · 结果通知",
+      "sources": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 529,
+          "end_line": 549
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 314,
+          "end_line": 321
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 604,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "type": "database",
+      "label": "Session 日志",
+      "sublabel": "事件 · 消息历史",
+      "sources": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 675,
+          "end_line": 695
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 721,
+          "end_line": 746
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 260
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 420,
+      "label": "01　批次启动与单项准备"
+    },
+    {
+      "from": 436,
+      "to": 730,
+      "label": "02　前置策略和审批"
+    },
+    {
+      "from": 746,
+      "to": 914,
+      "label": "03　只有获准的调用进入执行"
+    },
+    {
+      "from": 930,
+      "to": 1315,
+      "label": "04　按模型顺序完成并提交"
+    },
+    {
+      "from": 1331,
+      "to": 1528,
+      "label": "05　替代路径 · 取消或调度失败"
+    }
+  ],
+  "messages": [
+    {
+      "id": "submit",
+      "from": "driver",
+      "to": "tools",
+      "y": 185,
+      "label": "提交调用、ToolStep 和并发上限",
+      "variant": "emphasis",
+      "note": "仅处理已保留、未触及输出上限且含工具调用的回复。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 588,
+          "end_line": 598
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 540,
+          "end_line": 572
+        }
+      ]
+    },
+    {
+      "id": "mode",
+      "from": "tools",
+      "to": "policy",
+      "y": 248,
+      "label": "解析参数后逐项检查并发安全性",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 49,
+          "end_line": 80
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 162,
+          "end_line": 179
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 540,
+          "end_line": 573
+        }
+      ],
+      "detail": "先选定根注册表。若根不可用，调用在批次调度前失败，交给驱动处理。"
+    },
+    {
+      "id": "group",
+      "from": "policy",
+      "to": "tools",
+      "y": 279,
+      "label": "并发池或独占执行",
+      "variant": "return",
+      "note": "明确安全才并发。独占调用须等待。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 170,
+          "end_line": 179
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 215
+        }
+      ],
+      "detail": "只有并发安全检测返回 true 的调用能进入并发池，独占调用等待在途任务与结果提交完毕。"
+    },
+    {
+      "id": "start",
+      "from": "tools",
+      "to": "session",
+      "y": 342,
+      "label": "按模型顺序写 tool/call",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 149,
+          "end_line": 158
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 238,
+          "end_line": 245
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 266,
+          "end_line": 275
+        }
+      ],
+      "detail": "按模型顺序开始调用。取消时，尚未启动的调用也会合成调用记录和对应的中止结果。"
+    },
+    {
+      "id": "prepare",
+      "from": "tools",
+      "to": "policy",
+      "y": 373,
+      "label": "核对工具、参数快照和执行主机",
+      "variant": "default",
+      "note": "准备失败直接转 04，跳过复核。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 182,
+          "end_line": 228
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 253,
+          "end_line": 271
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 305,
+          "end_line": 317
+        }
+      ],
+      "detail": "来源拒绝、查找异常、参数快照失败或策略前已取消，均可直接产生 final-result。未注册的未知名称仍可进入策略。"
+    },
+    {
+      "id": "pre",
+      "from": "policy",
+      "to": "observer",
+      "y": 461,
+      "label": "tools/pre-execute 征询策略",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 312,
+          "end_line": 322
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "from": "observer",
+      "to": "policy",
+      "y": 492,
+      "label": "allow、ask、deny 或 cancel",
+      "variant": "return",
+      "note": "只有 ask 请求审批。策略抛错按 final-result 处理。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 314,
+          "end_line": 347
+        },
+        {
+          "path": "packages/core/tools/src/contracts.ts",
+          "line": 491,
+          "end_line": 495
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "from": "policy",
+      "to": "approval",
+      "y": 555,
+      "label": "仅 ask 且服务可用时请求审批",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 580
+        }
+      ]
+    },
+    {
+      "id": "decision",
+      "from": "approval",
+      "to": "policy",
+      "y": 586,
+      "label": "允许一次、拒绝、取消或不可用",
+      "variant": "return",
+      "note": "没有审批服务时直接拒绝。审批取消与回合主动取消分别判定。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 556,
+          "end_line": 596
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 322,
+          "end_line": 328
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "from": "policy",
+      "to": "tools",
+      "y": 649,
+      "label": "拒绝或拦截返回 post-result",
+      "variant": "security",
+      "note": "允许后仍需通过守卫和取消检查。未通过则跳过 03，转入 04。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 322,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/index.ts",
+          "line": 584,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "allow",
+      "from": "policy",
+      "to": "tools",
+      "y": 712,
+      "label": "全部放行才返回 dispatch",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 328,
+          "end_line": 344
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 154,
+          "end_line": 169
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "from": "tools",
+      "to": "policy",
+      "y": 771,
+      "label": "派发调用，可与其他安全调用重叠",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 154,
+          "end_line": 169
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 181,
+          "end_line": 209
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 424
+        }
+      ]
+    },
+    {
+      "id": "exec",
+      "from": "policy",
+      "to": "body",
+      "y": 802,
+      "label": "tools/execute 包装器与工具体",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 373,
+          "end_line": 400
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 424
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "from": "body",
+      "to": "policy",
+      "y": 833,
+      "label": "返回内容或单项错误",
+      "variant": "return",
+      "note": "工具体抛错通常进入后置处理，包装器抛错形成 final-result。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 387,
+          "end_line": 398
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 445
+        }
+      ]
+    },
+    {
+      "id": "slot",
+      "from": "policy",
+      "to": "tools",
+      "y": 896,
+      "label": "暂存完成项，等待前序调用",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 145
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 154,
+          "end_line": 174
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 416,
+          "end_line": 445
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "from": "tools",
+      "to": "policy",
+      "y": 955,
+      "label": "只处理连续就绪的调用",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 133,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        }
+      ]
+    },
+    {
+      "id": "post",
+      "from": "policy",
+      "to": "observer",
+      "y": 986,
+      "label": "仅 post-result 进入后置策略",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 604,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "response",
+      "from": "observer",
+      "to": "policy",
+      "y": 1017,
+      "label": "接受或以纠正反馈替换结果",
+      "variant": "return",
+      "note": "block 仅保留该决策附加的上下文。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 609,
+          "end_line": 640
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 471
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "from": "policy",
+      "to": "observer",
+      "y": 1080,
+      "label": "定案后通知 tools/result",
+      "variant": "dashed",
+      "note": "观察者失败只报警，随后才写日志。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 504,
+          "end_line": 518
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 529,
+          "end_line": 549
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "from": "policy",
+      "to": "tools",
+      "y": 1143,
+      "label": "返回最终结果",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 466,
+          "end_line": 493
+        },
+        {
+          "path": "packages/core/tools/src/pipeline.ts",
+          "line": 504,
+          "end_line": 518
+        }
+      ]
+    },
+    {
+      "id": "commit",
+      "from": "tools",
+      "to": "session",
+      "y": 1174,
+      "label": "写 tool/result，关联调用序号",
+      "variant": "emphasis",
+      "note": "汇集上下文。结束标志不会跳过剩余调用。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 139,
+          "end_line": 144
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 247,
+          "end_line": 264
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 69,
+          "end_line": 87
+        }
+      ],
+      "detail": "任一已提交的工具结果声明 concludesTurn，整批 concluded 为真。"
+    },
+    {
+      "id": "done",
+      "from": "tools",
+      "to": "driver",
+      "y": 1237,
+      "label": "整批返回结果、上下文和结束标志",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 69,
+          "end_line": 89
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 277,
+          "end_line": 279
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 601
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "from": "driver",
+      "to": "session",
+      "y": 1268,
+      "label": "附加上下文排入 next-step",
+      "variant": "default",
+      "note": "仍需模型答复或队列有新输入时继续本轮。",
+      "citations": [
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 598,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/agent-loop/src/inbox.ts",
+          "line": 299,
+          "end_line": 315
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 382,
+          "end_line": 388
+        }
+      ]
+    },
+    {
+      "id": "drain",
+      "from": "policy",
+      "to": "tools",
+      "y": 1356,
+      "label": "等待在途派发结束",
+      "variant": "return",
+      "note": "停止新调用。取消与内部异常分别处理。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 198,
+          "end_line": 225
+        }
+      ]
+    },
+    {
+      "id": "skip",
+      "from": "tools",
+      "to": "session",
+      "y": 1419,
+      "label": "取消时补记跳过项的调用与结果",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 81,
+          "end_line": 85
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 220,
+          "end_line": 225
+        },
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 266,
+          "end_line": 275
+        }
+      ]
+    },
+    {
+      "id": "aborted",
+      "from": "tools",
+      "to": "driver",
+      "y": 1450,
+      "label": "取消仍返回批次，由驱动检查信号",
+      "variant": "return",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 81,
+          "end_line": 85
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 594,
+          "end_line": 601
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 378,
+          "end_line": 385
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "from": "tools",
+      "to": "driver",
+      "y": 1481,
+      "label": "调度失败抛出 ToolBatchExecutionError",
+      "variant": "security",
+      "note": "保留已提交的上下文，再抛出原始错误。",
+      "citations": [
+        {
+          "path": "packages/core/tools/src/batch.ts",
+          "line": 87,
+          "end_line": 90
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 602,
+          "end_line": 608
+        },
+        {
+          "path": "packages/core/agent-loop/src/agent.ts",
+          "line": 366,
+          "end_line": 380
+        }
+      ],
+      "detail": "驱动将已提交的附加上下文放入 next-step，再抛出原始错误。步骤尝试补记未答工具结果。"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "driver",
+      "from": 183,
+      "to": 1272,
+      "type": "backend"
+    },
+    {
+      "participant": "tools",
+      "from": 183,
+      "to": 1241,
+      "type": "backend"
+    },
+    {
+      "participant": "policy",
+      "from": 246,
+      "to": 283,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 340,
+      "to": 357,
+      "type": "database"
+    },
+    {
+      "participant": "policy",
+      "from": 371,
+      "to": 716,
+      "type": "security"
+    },
+    {
+      "participant": "approval",
+      "from": 553,
+      "to": 590,
+      "type": "external"
+    },
+    {
+      "participant": "policy",
+      "from": 769,
+      "to": 900,
+      "type": "security"
+    },
+    {
+      "participant": "body",
+      "from": 800,
+      "to": 837,
+      "type": "backend"
+    },
+    {
+      "participant": "policy",
+      "from": 953,
+      "to": 1147,
+      "type": "security"
+    },
+    {
+      "participant": "session",
+      "from": 1172,
+      "to": 1189,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 1266,
+      "to": 1283,
+      "type": "database"
+    },
+    {
+      "participant": "session",
+      "from": 1417,
+      "to": 1434,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "怎样读批次",
+      "items": [
+        "01 至 04 展开一项调用。多项调用可交错执行，准备和结果提交各自保持模型顺序。",
+        "05 替代正常返回。内部异常与取消都要等待已启动的工作结束。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "拒绝后是否继续",
+      "items": [
+        "审批拒绝产生单项错误，仍参与后置复核和结果提交。只有下一次请求才会把这条结果交给模型。",
+        "调度器出错时只返回已提交部分。驱动在 step/end 前尝试补齐未回答的调用。"
+      ]
+    }
+  ],
+  "meta": {
+    "title": "工具批次 · 审批、并发与提交",
+    "locale": "zh-CN",
+    "output": ".archify/sequence-dsh-20261229-172500/dsh-batch.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-sequence.html"
+  }
+}

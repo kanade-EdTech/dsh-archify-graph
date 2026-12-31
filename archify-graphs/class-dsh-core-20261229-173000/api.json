@@ -1,0 +1,533 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "会话 API 的输入、状态与输出订阅",
+    "locale": "zh-CN",
+    "output": ".archify/class-dsh-core-20261229-173000/dsh-class-api.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "focus_1",
+        "label": "提交输入",
+        "focus": [
+          "session_controller",
+          "session_command_controller",
+          "api_session_agent_controller",
+          "agent_registry",
+          "agent"
+        ],
+        "note": "普通消息按模式进入队列。接收确认与模型完成分开。"
+      },
+      {
+        "id": "focus_2",
+        "label": "订阅输出",
+        "focus": [
+          "session_controller",
+          "history_controller",
+          "state_controller",
+          "web_controller"
+        ],
+        "note": "客户端可分别查询历史、等待状态或订阅快照与增量。"
+      }
+    ],
+    "parentHref": "dsh-class-core.html"
+  },
+  "types": [
+    {
+      "id": "session_controller",
+      "label": "SessionController",
+      "kind": "class",
+      "sublabel": "会话远程方法入口",
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "request: SessionCreateRequest",
+          "returns": "Promise<SessionCreateValue>"
+        },
+        {
+          "name": "prompt",
+          "visibility": "public",
+          "parameters": "request: SessionPromptRequest, signal: AbortSignal",
+          "returns": "Promise<SessionPromptValue>"
+        },
+        {
+          "name": "follow",
+          "visibility": "public",
+          "parameters": "request: SessionFollowRequest, signal: AbortSignal",
+          "returns": "AsyncIterable<SessionFollowFrame>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 90,
+          "end_line": 90
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 257,
+          "end_line": 317
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 456,
+          "end_line": 457
+        }
+      ]
+    },
+    {
+      "id": "session_command_controller",
+      "label": "SessionCommandController",
+      "kind": "class",
+      "sublabel": "命令校验与输入接收",
+      "methods": [
+        {
+          "name": "prompt",
+          "visibility": "public",
+          "parameters": "request: SessionPromptRequest, source: MessageSource",
+          "returns": "Promise<SessionPromptValue>"
+        },
+        {
+          "name": "cancel",
+          "visibility": "public",
+          "parameters": "request: SessionCancelRequest",
+          "returns": "SessionCancelValue"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 96,
+          "end_line": 96
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 353,
+          "end_line": 353
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 582,
+          "end_line": 582
+        }
+      ]
+    },
+    {
+      "id": "api_session_agent_controller",
+      "label": "ApiSessionAgentController",
+      "kind": "class",
+      "sublabel": "创建、复用或恢复实例",
+      "methods": [
+        {
+          "name": "createSession",
+          "visibility": "public",
+          "parameters": "request: ApiSessionCreateRequest",
+          "returns": "Promise<ApiSessionCreated>"
+        },
+        {
+          "name": "resolveAgent",
+          "visibility": "public",
+          "parameters": "sessionId: SessionId",
+          "returns": "Promise<ApiSessionAgentResult>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 117,
+          "end_line": 152
+        },
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 231,
+          "end_line": 231
+        }
+      ]
+    },
+    {
+      "id": "agent_registry",
+      "label": "AgentRegistry",
+      "kind": "class",
+      "sublabel": "ctx.agents · 工厂与活跃实例",
+      "methods": [
+        {
+          "name": "create",
+          "visibility": "public",
+          "parameters": "options: CreateAgentOptions = {}",
+          "returns": "Promise<AgentHandle>"
+        },
+        {
+          "name": "resume",
+          "visibility": "public",
+          "parameters": "options: ResumeAgentOptions",
+          "returns": "Promise<AgentHandle>"
+        },
+        {
+          "name": "get",
+          "visibility": "public",
+          "parameters": "id: SessionId",
+          "returns": "Agent | undefined"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 207,
+          "end_line": 207
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 374,
+          "end_line": 390
+        },
+        {
+          "path": "packages/core/agent/src/index.ts",
+          "line": 544,
+          "end_line": 544
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "label": "Agent",
+      "kind": "interface",
+      "sublabel": "客户端与插件使用的接口",
+      "attributes": [
+        {
+          "name": "id",
+          "visibility": "public",
+          "type": "SessionId"
+        }
+      ],
+      "methods": [
+        {
+          "name": "followup",
+          "visibility": "public",
+          "parameters": "message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        },
+        {
+          "name": "steer",
+          "visibility": "public",
+          "parameters": "message: UserMessage",
+          "returns": "void",
+          "abstract": true
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/agent/src/runtime-types.ts",
+          "line": 295,
+          "end_line": 304
+        },
+        {
+          "path": "packages/core/agent/src/types.ts",
+          "line": 16,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "web_controller",
+      "label": "WebController",
+      "kind": "class",
+      "sublabel": "Web 快照与增量订阅",
+      "methods": [
+        {
+          "name": "follow",
+          "visibility": "public",
+          "parameters": "request: SessionFollowRequest, signal: AbortSignal",
+          "returns": "AsyncIterable<SessionFollowFrame>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 13,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "history_controller",
+      "label": "HistoryController",
+      "kind": "class",
+      "sublabel": "读取历史、投影与观察快照",
+      "methods": [
+        {
+          "name": "events",
+          "visibility": "public",
+          "parameters": "request: SessionPageRequest, signal: AbortSignal",
+          "returns": "Promise<SessionEventsPage>"
+        },
+        {
+          "name": "observeEvent",
+          "visibility": "public",
+          "parameters": "request: SessionObserveEventRequest, signal: AbortSignal",
+          "returns": "AsyncIterable<SessionEventFrame>"
+        },
+        {
+          "name": "projections",
+          "visibility": "public",
+          "parameters": "request: SessionProjectionsRequest, signal: AbortSignal",
+          "returns": "Promise<SessionProjectionsValue>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/history/controller.ts",
+          "line": 22,
+          "end_line": 69
+        }
+      ]
+    },
+    {
+      "id": "state_controller",
+      "label": "StateController",
+      "kind": "class",
+      "sublabel": "状态观察与等待",
+      "methods": [
+        {
+          "name": "observeState",
+          "visibility": "public",
+          "parameters": "request: SessionStateRequest, signal: AbortSignal",
+          "returns": "AsyncIterable<SessionState>"
+        },
+        {
+          "name": "wait",
+          "visibility": "public",
+          "parameters": "request: SessionWaitRequest, signal: AbortSignal",
+          "returns": "Promise<SessionWaitValue>"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/api/session-controller/src/state/controller.ts",
+          "line": 21,
+          "end_line": 56
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "session_controller__session_command_controller",
+      "from": "session_controller",
+      "to": "session_command_controller",
+      "kind": "composition",
+      "label": "转交创建与输入",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 138,
+          "end_line": 140
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 257,
+          "end_line": 260
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 316,
+          "end_line": 341
+        }
+      ]
+    },
+    {
+      "id": "session_controller__api_session_agent_controller",
+      "from": "session_controller",
+      "to": "api_session_agent_controller",
+      "kind": "composition",
+      "label": "解析会话实例",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 138,
+          "end_line": 143
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 216,
+          "end_line": 218
+        }
+      ]
+    },
+    {
+      "id": "session_controller__history_controller",
+      "from": "session_controller",
+      "to": "history_controller",
+      "kind": "composition",
+      "label": "分页或观察事件",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 154,
+          "end_line": 156
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 389,
+          "end_line": 414
+        }
+      ]
+    },
+    {
+      "id": "session_controller__state_controller",
+      "from": "session_controller",
+      "to": "state_controller",
+      "kind": "composition",
+      "label": "查询、观察或等待",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 154,
+          "end_line": 156
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 422,
+          "end_line": 447
+        }
+      ]
+    },
+    {
+      "id": "session_controller__web_controller",
+      "from": "session_controller",
+      "to": "web_controller",
+      "kind": "composition",
+      "label": "订阅快照与增量",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 154,
+          "end_line": 156
+        },
+        {
+          "path": "packages/api/session-controller/src/index.ts",
+          "line": 456,
+          "end_line": 459
+        }
+      ]
+    },
+    {
+      "id": "session_command_controller__api_session_agent_controller",
+      "from": "session_command_controller",
+      "to": "api_session_agent_controller",
+      "kind": "dependency",
+      "label": "创建或查找实例",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 143,
+          "end_line": 158
+        },
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 598,
+          "end_line": 606
+        }
+      ]
+    },
+    {
+      "id": "api_session_agent_controller__agent_registry",
+      "from": "api_session_agent_controller",
+      "to": "agent_registry",
+      "kind": "dependency",
+      "label": "按需创建或恢复",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 309,
+          "end_line": 321
+        },
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 364,
+          "end_line": 378
+        },
+        {
+          "path": "packages/api/session-controller/src/agent.ts",
+          "line": 440,
+          "end_line": 454
+        }
+      ]
+    },
+    {
+      "id": "session_command_controller__agent",
+      "from": "session_command_controller",
+      "to": "agent",
+      "kind": "dependency",
+      "label": "校验通过后按模式入队",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/commands.ts",
+          "line": 395,
+          "end_line": 418
+        }
+      ]
+    },
+    {
+      "id": "web_controller__history_controller",
+      "from": "web_controller",
+      "to": "history_controller",
+      "kind": "dependency",
+      "label": "先监听再取快照",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 35,
+          "end_line": 58
+        },
+        {
+          "path": "packages/api/session-controller/src/web/controller.ts",
+          "line": 73,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "state_controller__history_controller",
+      "from": "state_controller",
+      "to": "history_controller",
+      "kind": "dependency",
+      "label": "读取观察状态与输出",
+      "citations": [
+        {
+          "path": "packages/api/session-controller/src/state/controller.ts",
+          "line": 116,
+          "end_line": 125
+        },
+        {
+          "path": "packages/api/session-controller/src/state/controller.ts",
+          "line": 147,
+          "end_line": 153
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "接收结果",
+      "items": [
+        "请求已记录时返回 accepted。接收新消息前若 Agent 已被替换或释放，会拒绝提交。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "实时助手帧",
+      "items": [
+        "follow 先创建监听器，再读取并发送快照，随后从队列发送增量。只有显式要求 assistantStream 时才绑定实时助手流。"
+      ]
+    }
+  ]
+}

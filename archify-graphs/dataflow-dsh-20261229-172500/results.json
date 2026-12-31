@@ -1,0 +1,598 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "命令行与 SDK 怎样返回结果",
+    "locale": "zh-CN",
+    "output": ".archify/dataflow-dsh-20261229-172500/results.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "parentHref": "dsh-dataflow.html"
+  },
+  "stages": [
+    {
+      "label": "运行记录"
+    },
+    {
+      "label": "收集与转发"
+    },
+    {
+      "label": "完成条件"
+    },
+    {
+      "label": "结果与错误"
+    }
+  ],
+  "nodes": [
+    {
+      "stage": 0,
+      "id": "events",
+      "label": "会话事件",
+      "sublabel": "按序追加",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 387,
+          "end_line": 401
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        }
+      ],
+      "href": "history.html"
+    },
+    {
+      "stage": 0,
+      "id": "idle",
+      "label": "运行状态",
+      "sublabel": "空闲与子任务",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 409,
+          "end_line": 416
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 250,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "stage": 0,
+      "id": "frame",
+      "label": "实时助手帧",
+      "sublabel": "推理增量",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 126,
+          "end_line": 146
+        }
+      ],
+      "href": "attempt.html"
+    },
+    {
+      "stage": 0,
+      "id": "receipt",
+      "label": "SDK 查询回执",
+      "sublabel": "消息或命令编号",
+      "type": "frontend",
+      "sources": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 264,
+          "end_line": 272
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 293,
+          "end_line": 301
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 243,
+          "end_line": 247
+        }
+      ],
+      "href": "entry.html"
+    },
+    {
+      "stage": 1,
+      "id": "fold",
+      "label": "命令行汇总",
+      "sublabel": "本次任务文本",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 90,
+          "end_line": 103
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 379,
+          "end_line": 401
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "json",
+      "label": "逐行输出",
+      "sublabel": "仅 JSON 模式",
+      "type": "backend",
+      "detail": "实时写入状态、已提交文本和工具事件。工具结果只取追加项，重写不重复输出。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 258,
+          "end_line": 291
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 293,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "id": "rpc",
+      "label": "SDK 服务端",
+      "sublabel": "事件与状态通知",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 250,
+          "end_line": 252
+        },
+        {
+          "path": "packages/sdk/server/src/query-activity.ts",
+          "line": 153,
+          "end_line": 159
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "wait",
+      "label": "等待并刷新",
+      "sublabel": "主任务与子任务",
+      "type": "backend",
+      "detail": "等待 Agent 空闲、子树无工作且序号稳定，再刷新会话。未清除的运行错误或汇总失败转到失败处理。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 409,
+          "end_line": 428
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "id": "match",
+      "label": "核对回执",
+      "sublabel": "限定本次运行",
+      "type": "security",
+      "detail": "先订阅再查询。普通提示按插入的消息 ID 起算，命令以匹配的 command/run 起算。",
+      "sources": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 190,
+          "end_line": 211
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 68,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "stdout",
+      "label": "标准输出",
+      "sublabel": "文本或 JSON 行",
+      "type": "frontend",
+      "detail": "任务以 completed 结束时退出码为 0，其他结束原因退出码为 1。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 420,
+          "end_line": 428
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 320,
+          "end_line": 327
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "stderr",
+      "label": "标准错误",
+      "sublabel": "推理与诊断",
+      "type": "frontend",
+      "detail": "文本模式可逐块写入推理。运行抛错时输出诊断并以 1 退出，JSON 模式额外在标准输出写入错误行。",
+      "sources": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 126,
+          "end_line": 146
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 425,
+          "end_line": 428
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 280,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "result",
+      "label": "SDK 运行结果",
+      "sublabel": "TS 与 Python",
+      "type": "frontend",
+      "detail": "返回会话 ID、文本、结束原因、根会话事件和通知。普通提示取最后一条助手消息的文本块。",
+      "sources": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 213,
+          "end_line": 223
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 91,
+          "end_line": 99
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 377,
+          "end_line": 387
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "id": "invalid",
+      "label": "SDK 协议错误",
+      "sublabel": "命令记录缺失",
+      "type": "security",
+      "sources": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 213,
+          "end_line": 216
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 275,
+          "end_line": 281
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 91,
+          "end_line": 94
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "events-to-fold",
+      "from": "events",
+      "to": "fold",
+      "label": "本次主会话事件",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 379,
+          "end_line": 401
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 90,
+          "end_line": 103
+        }
+      ]
+    },
+    {
+      "id": "events-to-json",
+      "from": "events",
+      "to": "json",
+      "label": "启用时按行写",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 379,
+          "end_line": 382
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 258,
+          "end_line": 277
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 320,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "frame-to-stderr",
+      "from": "frame",
+      "to": "stderr",
+      "label": "文本模式推理",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 381,
+          "end_line": 382
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 126,
+          "end_line": 146
+        }
+      ]
+    },
+    {
+      "id": "fold-to-wait",
+      "from": "fold",
+      "to": "wait",
+      "label": "摘要与结束原因",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 395,
+          "end_line": 401
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 409,
+          "end_line": 428
+        }
+      ]
+    },
+    {
+      "id": "idle-to-wait",
+      "from": "idle",
+      "to": "wait",
+      "label": "空闲且序号稳定",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 409,
+          "end_line": 416
+        }
+      ]
+    },
+    {
+      "id": "json-to-stdout",
+      "from": "json",
+      "to": "stdout",
+      "label": "过程记录",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 254,
+          "end_line": 277
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 293,
+          "end_line": 321
+        }
+      ]
+    },
+    {
+      "id": "wait-to-stdout",
+      "from": "wait",
+      "to": "stdout",
+      "label": "文本或最终行",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 420,
+          "end_line": 428
+        },
+        {
+          "path": "packages/bundle/headless/src/json-stream.ts",
+          "line": 324,
+          "end_line": 328
+        }
+      ]
+    },
+    {
+      "id": "wait-to-stderr",
+      "from": "wait",
+      "to": "stderr",
+      "label": "运行失败或报错",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 420,
+          "end_line": 428
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 449,
+          "end_line": 450
+        },
+        {
+          "path": "packages/bundle/headless/src/index.ts",
+          "line": 280,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "events-to-rpc",
+      "from": "events",
+      "to": "rpc",
+      "label": "会话事件通知",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 223,
+          "end_line": 231
+        }
+      ]
+    },
+    {
+      "id": "idle-to-rpc",
+      "from": "idle",
+      "to": "rpc",
+      "label": "状态变化",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "line": 250,
+          "end_line": 252
+        }
+      ]
+    },
+    {
+      "id": "rpc-to-match",
+      "from": "rpc",
+      "to": "match",
+      "label": "事件与完成通知",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 264,
+          "end_line": 301
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 243,
+          "end_line": 279
+        },
+        {
+          "path": "packages/sdk/server/src/query-activity.ts",
+          "line": 153,
+          "end_line": 158
+        }
+      ]
+    },
+    {
+      "id": "receipt-to-match",
+      "from": "receipt",
+      "to": "match",
+      "label": "匹配编号",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 207,
+          "end_line": 211
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 366,
+          "end_line": 370
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 71,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "match-to-result",
+      "from": "match",
+      "to": "result",
+      "label": "空闲或命令完成",
+      "variant": "emphasis",
+      "detail": "普通提示收到本会话 idle 后汇总。命令核对 session.query.completed，并补读排队的生命周期事件。",
+      "citations": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 275,
+          "end_line": 301
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 250,
+          "end_line": 279
+        },
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 213,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "match-to-invalid",
+      "from": "match",
+      "to": "invalid",
+      "label": "缺少命令结束",
+      "variant": "security",
+      "citations": [
+        {
+          "path": "packages/sdk/client/src/api.ts",
+          "line": 213,
+          "end_line": 216
+        },
+        {
+          "path": "python/sdk/src/deepseek_harness/api.py",
+          "line": 91,
+          "end_line": 94
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "最后一条回复没有文本时",
+      "items": [
+        "headless 保留本次任务最近的非空助手文本。SDK 普通提示只拼接最后一条助手消息中的文本块，结果可能为空。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两类 SDK 完成条件",
+      "items": [
+        "命令结果取自完成通知，还需匹配 command/done。普通提示以入队回执为起点，等待本会话空闲。",
+        "JSON 模式按会话事件写行，文本模式的实时推理另走标准错误。"
+      ]
+    }
+  ]
+}

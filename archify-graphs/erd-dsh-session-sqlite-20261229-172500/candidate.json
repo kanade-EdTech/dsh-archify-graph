@@ -1,0 +1,581 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "DeepSeek Harness 会话分段存储 Schema（v3）",
+    "locale": "zh-CN",
+    "output": ".archify/erd-dsh-session-sqlite-20261229-172500/dsh-session-sqlite-schema.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "provider": "github",
+      "revision": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc"
+    },
+    "views": [
+      {
+        "id": "core_dag",
+        "label": "会话与分段拓扑",
+        "focus": ["sessions", "segments", "segment_paths", "events"],
+        "note": "Fork 共享父分段前缀，segment_paths 闭包表免递归展开祖先事件。"
+      },
+      {
+        "id": "cold_archive",
+        "label": "冷归档机制",
+        "focus": ["segments", "cold_segments", "events"],
+        "note": "空闲会话归档为 zstd JSONL，events 通过 codec=254 保留信封并支持原子恢复。"
+      },
+      {
+        "id": "derived_analytics",
+        "label": "派生分析与游标",
+        "focus": ["events", "derivations", "llm_calls", "compactions", "tool_calls", "tool_results"],
+        "note": "按 derivations.cursor 追踪 event_no 增量派生 4 张统计表，并自动生成 session_* 视图。"
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "sessions",
+      "label": "sessions",
+      "sublabel": "会话元信息与 JSON 生成列",
+      "tag": "会话与分段",
+      "row": 0,
+      "col": 0,
+      "detail": "存储每个 Session 的原始 JSON header 与指向头分段的唯一外键 head_segment_id；created_at、cwd、parent_session、origin、agent_preset 为虚拟生成列，损坏头返回 NULL 而不阻塞存储。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 42,
+          "end_line": 61
+        }
+      ],
+      "attributes": [
+        { "name": "session_key", "type": "INTEGER｜自增主键", "key": "pk" },
+        { "name": "session_id", "type": "TEXT｜会话唯一 ID", "key": "uk" },
+        { "name": "header", "type": "TEXT｜会话 JSON 头" },
+        {
+          "name": "head_segment_id",
+          "type": "INTEGER｜头分段 ID",
+          "key": ["fk", "uk"],
+          "references": "segments.segment_id"
+        },
+        { "name": "inherited_count", "type": "INTEGER｜继承前缀事件数" },
+        { "name": "created_at", "type": "INTEGER｜生成列 createdAt" },
+        { "name": "cwd", "type": "TEXT｜生成列 cwd" },
+        { "name": "parent_session", "type": "TEXT｜生成列 parentSession" },
+        { "name": "origin", "type": "TEXT｜生成列 origin" },
+        { "name": "agent_preset", "type": "TEXT｜生成列 agentPreset" },
+        { "name": "last_opened_at", "type": "INTEGER｜最近打开时间戳" }
+      ]
+    },
+    {
+      "id": "segments",
+      "label": "segments",
+      "sublabel": "Fork 分段树核心节点",
+      "tag": "会话与分段",
+      "row": 0,
+      "col": 1,
+      "detail": "每段事件序列由 segment_id 与 segment_uuid 标识；自引用 parent_id 指向父分段（根分段为 NULL 且 base_seq = 0），触发器 segments_no_reparent 禁止改挂父节点。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 4,
+          "end_line": 13
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER｜分段主键", "key": "pk" },
+        { "name": "segment_uuid", "type": "TEXT｜分段 UUID", "key": "uk" },
+        {
+          "name": "parent_id",
+          "type": "INTEGER｜自引用父分段 ID",
+          "key": "fk",
+          "references": "segments.segment_id"
+        },
+        { "name": "base_seq", "type": "INTEGER｜首事件会话序号" }
+      ]
+    },
+    {
+      "id": "segment_paths",
+      "label": "segment_paths",
+      "sublabel": "祖先闭包表（触发器维护）",
+      "tag": "会话与分段",
+      "row": 1,
+      "col": 0,
+      "detail": "WITHOUT ROWID 闭包表，由 segments_index_paths 触发器在插入分段时自动写入自身及所有祖先及截断序号 end_seq；paths_no_update 与 paths_no_delete 保证不可变。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 16,
+          "end_line": 40
+        }
+      ],
+      "attributes": [
+        {
+          "name": "segment_id",
+          "type": "INTEGER｜目标分段 ID",
+          "key": ["pk", "fk"],
+          "references": "segments.segment_id"
+        },
+        {
+          "name": "member_id",
+          "type": "INTEGER｜成员/祖先分段 ID",
+          "key": ["pk", "fk"],
+          "references": "segments.segment_id"
+        },
+        { "name": "end_seq", "type": "INTEGER｜可见序号上界" }
+      ]
+    },
+    {
+      "id": "cold_segments",
+      "label": "cold_segments",
+      "sublabel": "空闲会话 zstd 冷归档索引",
+      "tag": "会话与分段",
+      "row": 1,
+      "col": 1,
+      "detail": "登记已迁入冷存储目录的独立分段归档文件名 archive、完整性校验 sha256 与压缩字节数 bytes；仅已登记分段允许 events 在内联与 codec 254 间切换。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 63,
+          "end_line": 68
+        }
+      ],
+      "attributes": [
+        {
+          "name": "segment_id",
+          "type": "INTEGER｜已归档分段 ID",
+          "key": ["pk", "fk"],
+          "references": "segments.segment_id"
+        },
+        { "name": "archive", "type": "TEXT｜归档文件 UUID", "key": "uk" },
+        { "name": "sha256", "type": "TEXT｜归档 SHA-256 摘要" },
+        { "name": "bytes", "type": "INTEGER｜归档字节数 > 0" }
+      ]
+    },
+    {
+      "id": "events",
+      "label": "events",
+      "sublabel": "只追加事件主表（单行一事件）",
+      "tag": "事件日志",
+      "row": 0,
+      "col": 2,
+      "detail": "按 (segment_id, seq) 唯一索引存储会话事件，codec = 0 为 JSON 文本，codec > 0 为 BLOB；触发器 events_no_delete 禁止删除，events_no_update 仅允许冷归档切换载荷。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 71,
+          "end_line": 97
+        }
+      ],
+      "attributes": [
+        { "name": "event_no", "type": "INTEGER｜全局追加序号", "key": "pk" },
+        {
+          "name": "segment_id",
+          "type": "INTEGER｜所属分段 ID",
+          "key": ["fk", "uk"],
+          "references": "segments.segment_id"
+        },
+        { "name": "seq", "type": "INTEGER｜会话内事件序号", "key": "uk" },
+        { "name": "type", "type": "TEXT｜事件类型标签" },
+        { "name": "time", "type": "INTEGER｜Unix 毫秒时间戳" },
+        { "name": "surface_op", "type": "TEXT｜会话视图操作" },
+        { "name": "source_seqs", "type": "TEXT｜来源事件序号 JSON" },
+        { "name": "ignorable", "type": "INTEGER｜可忽略标记 1/NULL" },
+        { "name": "codec", "type": "INTEGER｜编码 0/1/254/255" },
+        { "name": "data", "type": "ANY｜载荷 JSON 或 BLOB" }
+      ]
+    },
+    {
+      "id": "derivations",
+      "label": "derivations",
+      "sublabel": "派生表版本与重建游标",
+      "tag": "事件日志",
+      "row": 0,
+      "col": 3,
+      "detail": "WITHOUT ROWID 注册表，记录每张内置派生表的 schema version 及落后时已追平的 cursor（对应 events.event_no）；追平后 cursor 置 NULL。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/derived/create-registry.sql",
+          "line": 2,
+          "end_line": 6
+        }
+      ],
+      "attributes": [
+        { "name": "name", "type": "TEXT｜派生表名", "key": "pk" },
+        { "name": "version", "type": "INTEGER｜派生定义版本" },
+        { "name": "cursor", "type": "INTEGER｜重建游标 event_no" }
+      ]
+    },
+    {
+      "id": "llm_calls",
+      "label": "llm_calls",
+      "sublabel": "模型调用与 Token 用量",
+      "tag": "派生分析表",
+      "row": 2,
+      "col": 0,
+      "detail": "由 assistant/message 与 compaction/summary 事件纯函数派生，记录每次模型调用的 provider、model、轮次及 5 项 Token 计数；配套生成 session_llm_calls 视图。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 33,
+          "end_line": 47
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER｜分段 ID", "key": "pk" },
+        { "name": "seq", "type": "INTEGER｜事件序号", "key": "pk" },
+        { "name": "time", "type": "INTEGER｜调用时间戳" },
+        { "name": "provider", "type": "TEXT｜模型提供方" },
+        { "name": "model", "type": "TEXT｜模型标识" },
+        { "name": "turn", "type": "INTEGER｜对话轮次" },
+        { "name": "step", "type": "INTEGER｜步次" },
+        { "name": "input_tokens", "type": "INTEGER｜输入 Token" },
+        { "name": "output_tokens", "type": "INTEGER｜输出 Token" },
+        { "name": "cache_read_tokens", "type": "INTEGER｜缓存命中 Token" },
+        { "name": "cache_write_tokens", "type": "INTEGER｜缓存写入 Token" },
+        { "name": "reasoning_tokens", "type": "INTEGER｜推理 Token" }
+      ]
+    },
+    {
+      "id": "compactions",
+      "label": "compactions",
+      "sublabel": "上下文裁剪与摘要记录",
+      "tag": "派生分析表",
+      "row": 2,
+      "col": 1,
+      "detail": "由 compaction/prune 与 compaction/summary 事件派生，记录压缩类型 kind、被遮蔽 Token 数与序号区间；配套生成 session_compactions 视图。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 69,
+          "end_line": 80
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER｜分段 ID", "key": "pk" },
+        { "name": "seq", "type": "INTEGER｜事件序号", "key": "pk" },
+        { "name": "time", "type": "INTEGER｜压缩时间戳" },
+        { "name": "kind", "type": "TEXT｜prune 或 summary" },
+        { "name": "shadowed_tokens", "type": "INTEGER｜遮蔽 Token 数" },
+        { "name": "shadowed_start", "type": "INTEGER｜遮蔽起始 seq" },
+        { "name": "shadowed_end", "type": "INTEGER｜遮蔽结束 seq" }
+      ]
+    },
+    {
+      "id": "tool_calls",
+      "label": "tool_calls",
+      "sublabel": "工具调用明细",
+      "tag": "派生分析表",
+      "row": 2,
+      "col": 2,
+      "detail": "由 tool/call 事件派生，记录工具名 tool、所属 turn 与 step；配套生成 session_tool_calls 视图并与 tool_results 联表构成 session_tools。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 48,
+          "end_line": 55
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER｜分段 ID", "key": "pk" },
+        { "name": "seq", "type": "INTEGER｜事件序号", "key": "pk" },
+        { "name": "time", "type": "INTEGER｜调用时间戳" },
+        { "name": "tool", "type": "TEXT｜工具名称" },
+        { "name": "turn", "type": "INTEGER｜对话轮次" },
+        { "name": "step", "type": "INTEGER｜步次" }
+      ]
+    },
+    {
+      "id": "tool_results",
+      "label": "tool_results",
+      "sublabel": "工具结果与错误码",
+      "tag": "派生分析表",
+      "row": 2,
+      "col": 3,
+      "detail": "由 tool/result 事件派生，建有 (segment_id, call_seq) 索引；append 操作的 call_seq 指向原 tool/call 序号，替换旧结果时为 NULL。",
+      "sources": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 56,
+          "end_line": 68
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ],
+      "attributes": [
+        { "name": "segment_id", "type": "INTEGER｜分段 ID", "key": "pk" },
+        { "name": "seq", "type": "INTEGER｜事件序号", "key": "pk" },
+        { "name": "time", "type": "INTEGER｜结果时间戳" },
+        { "name": "call_seq", "type": "INTEGER｜对应调用 seq" },
+        { "name": "is_error", "type": "INTEGER｜是否错误 0/1" },
+        { "name": "error_code", "type": "TEXT｜错误代码" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "sessions_head_segment",
+      "from": "sessions",
+      "to": "segments",
+      "label": "head_segment_id (FK)",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "detail": "每个会话通过唯一外键 head_segment_id 指向其头分段；父分段也可仅被子分段继承。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 42,
+          "end_line": 47
+        }
+      ]
+    },
+    {
+      "id": "segment_paths_segments",
+      "from": "segment_paths",
+      "to": "segments",
+      "label": "祖先闭包 FK（双外键）",
+      "fromCardinality": "many",
+      "toCardinality": "one",
+      "detail": "segment_id 与 member_id 均声明外键引用 segments(segment_id)，插入新分段时由触发器 segments_index_paths 自动填充。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 16,
+          "end_line": 30
+        }
+      ]
+    },
+    {
+      "id": "cold_segments_segments",
+      "from": "cold_segments",
+      "to": "segments",
+      "label": "冷归档 FK",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "detail": "可选 0..1 扩展表，segment_id 既是主键也是外键指向 segments(segment_id)。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 63,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "events_segments",
+      "from": "events",
+      "to": "segments",
+      "label": "所属分段 FK",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "variant": "emphasis",
+      "detail": "主事件流外键 segment_id 引用 segments(segment_id)，以 (segment_id, seq) 保证段内序号唯一。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/schema/v3.sql",
+          "line": 71,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "derivations_events",
+      "from": "derivations",
+      "to": "events",
+      "label": "重建游标（逻辑）",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；rebuild 按 derivations.cursor 扫描 event_no 之后的非冷归档事件（每批 500 行）并推进游标。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/derived/create-registry.sql",
+          "line": 2,
+          "end_line": 6
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/derived/events-after.sql",
+          "line": 3,
+          "end_line": 4
+        }
+      ]
+    },
+    {
+      "id": "llm_calls_events",
+      "from": "llm_calls",
+      "to": "events",
+      "label": "派生：模型调用",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；按 (segment_id, seq) 逻辑对应 assistant/message 与 compaction/summary 事件。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 33,
+          "end_line": 47
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ]
+    },
+    {
+      "id": "compactions_events",
+      "from": "compactions",
+      "to": "events",
+      "label": "派生：上下文压缩",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；按 (segment_id, seq) 逻辑对应 compaction/prune 与 compaction/summary 事件。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 69,
+          "end_line": 80
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ]
+    },
+    {
+      "id": "tool_calls_events",
+      "from": "tool_calls",
+      "to": "events",
+      "label": "派生：工具调用",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；按 (segment_id, seq) 逻辑对应 tool/call 事件。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 48,
+          "end_line": 55
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ]
+    },
+    {
+      "id": "tool_results_events",
+      "from": "tool_results",
+      "to": "events",
+      "label": "派生：工具结果",
+      "fromCardinality": "one",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；按 (segment_id, seq) 逻辑对应 tool/result 事件。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 56,
+          "end_line": 68
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derive.ts",
+          "line": 154,
+          "end_line": 162
+        }
+      ]
+    },
+    {
+      "id": "tool_results_tool_calls",
+      "from": "tool_results",
+      "to": "tool_calls",
+      "label": "call_seq 配对（逻辑）",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false,
+      "variant": "dashed",
+      "detail": "无物理外键；session_tools 视图在同一会话的 segment_paths 范围内以 r.call_seq = c.seq 关联工具调用与结果并计算 duration_ms。",
+      "citations": [
+        {
+          "path": "packages/session/session-persistence-sqlite/resources/sql/derived/session-tools.sql",
+          "line": 3,
+          "end_line": 9
+        },
+        {
+          "path": "packages/session/session-persistence-sqlite/src/derivations.ts",
+          "line": 63,
+          "end_line": 67
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "触发器守卫与不可变约束",
+      "items": [
+        "segments 通过自引用 parent_id 形成 Fork 树；segments_index_paths 插入触发器自动维护 segment_paths 祖先闭包，查询历史免递归。",
+        "segments_no_reparent、paths_no_update、paths_no_delete 冻结分段拓扑；events_no_delete 禁止删行。",
+        "events_no_update 仅允许已登记在 cold_segments 的分段在 inline（codec 0/1）与冷归档（codec 254 空 BLOB）间切换载荷。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "载荷编解码与冷归档",
+      "items": [
+        "events.codec：0 为 UTF-8 JSON 文本，1 为单行 Zstandard BLOB，254 为已迁入 .jsonl.zst 的冷归档占位，255 为 v1→v2 升级保留的不可读帧占位。",
+        "空闲满 coldAfterDays 天（默认 30 天）的独立会话归档至 .segments/sessions.sqlite.cold/，打开或 Fork 前缀时原子恢复。",
+        "sessions 的 5 个元数据列为 JSON 虚拟生成列，损坏头返回 NULL 且不阻塞读写。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "派生表、视图与其余 SQLite 存储",
+      "items": [
+        "实线表示 SQL REFERENCES 物理外键；虚线表示逻辑派生或游标追踪。派生表可随时重建，按 derivations.cursor（event_no）分批 500 行追平。",
+        "内置 10 个视图（session_summary、session_events、session_llm_calls、session_tools、session_compactions 等）自动展开 Fork 共享前缀。",
+        "仓库另含 3 个独立辅助 SQLite 库：dsh-session-search-sqlite（trigram/CJK 检索）、dsh-session-query-sqlite（FTS5 读模型）与 dsh-storage-sqlite（插件 KV）。"
+      ]
+    }
+  ]
+}
